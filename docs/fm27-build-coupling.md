@@ -5,10 +5,14 @@ address is a relative virtual address (RVA) inside `game_plugin.dll`, and a game
 This document records what is pinned in 1.5.0-fm27.2, how the code enforces it, and what a future
 build needs. Companion file: [architecture.md](architecture.md).
 
-Evidence lives in `docs/fm27-validation.md` (dated ledger) and
-`docs/fm27-build-26340721-reader.patch` (one historical source diff). The reader source itself
-(`reader/*.cs`) is **not** in this ZIP, so nothing here can be re-derived by rebuilding — only by
-the shipped binary's behaviour and the recorded ledger.
+Evidence lives in `docs/fm27-validation.md` (dated ledger),
+`docs/fm27-build-26340721-reader.patch` (one historical source diff) and the byte-patch records
+`docs/fm27-build-27314995-reader-binary-patch.md` (current),
+`docs/fm27-build-27154886-reader-binary-patch.md` (previous) and
+`docs/fm27-build-26797085-reader-binary-patch.md` (older). Since 2026-12-20 the reader source
+(`reader\`; recovered from the shipped DLL and then changed for performance, see
+`docs/reader-performance.md` and `reader\README.md`) ships in this ZIP, so the constants below can
+be edited and rebuilt; the byte-patch records remain the method of record for the earlier re-pins.
 
 ---
 
@@ -19,9 +23,9 @@ manifest, then compares two values before it touches memory:
 
 | Check | Current value |
 |---|---|
-| `appmanifest_4530370.acf` → `buildid` | **26620374** (`Fields.SUPPORTED_STEAM_BUILD`) |
-| `fm_Data\Plugins\x86_64\game_plugin.dll` → `ProductVersion` | **27.1.0+2505117** (`Fields.SUPPORTED_VERSION`) |
-| Reader version | `1.5.0-fm27.2` (`ReaderHost.Version`, also written to `meta.readerVersion`) |
+| `appmanifest_4530370.acf` → `buildid` | **27314995** (`Fields.SUPPORTED_STEAM_BUILD`) |
+| `fm_Data\Plugins\x86_64\game_plugin.dll` → `ProductVersion` | **27.2.1+2536568** (`Fields.SUPPORTED_VERSION`) |
+| Reader version | `1.5.0-fm27.2` (`ReaderHost.Version`, also written to `meta.readerVersion`); the 27314995 re-pin is a byte patch to that same binary — see §5 |
 
 `probe` returns the comparison result as `supported`, together with `productVersion` and
 `steamBuildId`, so the viewer can show *what* was found without guessing. `dump` re-runs the same
@@ -40,24 +44,34 @@ The gate is enforced in two layers:
 
 ## 2. Offsets currently in effect
 
-Newest ledger entry (`fm27-validation.md`, 27.1.0+2505117):
+Newest ledger entry (`fm27-validation.md`, 27.2.1+2536568):
 
 | Item | RVA / offset |
 |---|---|
-| Player pointer array | `0x587B8B8` |
-| Staff pointer array | `0x587B900` |
-| Club pointer array | `0x587BA70` |
-| Player-coach vtable (player array, person at `+0x380`) | `0x50EAC28` |
-| Player-coach vtable (staff array — skipped, already in player array) | `0x50EAC10` |
-| Human manager vtable (person at `+0x440`) | `0x4E2170C` |
+| Player pointer array | `0x58D96C8` |
+| Staff pointer array | `0x58D9710` |
+| Club pointer array | `0x58D9880` |
+| Player-coach vtable (player array, person at `+0x380`) | `0x5142848` |
+| Player-coach vtable (staff array — skipped, already in player array) | `0x5142830` |
+| Human manager vtable (person at `+0x440`) | `0x4E7CF7C` |
 | Ordinary player person offset | `0x288` |
 | Ordinary staff person offset | `0x100` |
 | UID field | `OBJ_DUNI = 0x0C` |
 
-Movement from the 27.0.1 pins was **+0x5B0A8** for all three arrays; person offsets did not change.
+Movement for 27.1.0 was **+0x5B0A8** for all three arrays; for 27.1.1 it was **zero** for the three arrays and for the human-manager vtable, while both player-coach vtables moved by **−0x130**; for 27.2.0 it was **+0x5CE10** for all three arrays, and both player-coach vtables plus the human-manager vtable were re-pinned individually; for 27.2.1 every pinned array and vtable moved by **+0x1000**. Person offsets never changed.
 Every record still passes the dynamic person-offset self-check
 (`DynamicOffsetFromVtable(vtable at person[0]) == expected offset`), which is what makes a moved
-layout fail loudly instead of producing plausible-looking garbage.
+layout fail loudly instead of producing plausible-looking garbage. The ordinary (un-pinned) primary
+vtables in 27.2.1 are `0x4EE6638` (players, person vtable `0x4EE6B68`, dyn `0x288`), `0x4F49E38`
+(staff, person vtable `0x4F49EA8`, dyn `0x100`) and `0x4E97948` (clubs); the player-coach person
+sub-object is `0x5142D78` (dyn `0x380`) and the human-manager person sub-object is
+`0x4E7CFE8` (dyn `0x440`).
+Measured live on 2026-12-16 (build 27314995): the player array held 129,120 pointers, the staff
+array 62,470 and the club array 29,899. Primary vtables were the ordinary ones plus `0x5142848`
+(players, 389) and `0x5142830` (staff, 389, skipped), and `0x4E7CF7C` identified the two
+human-manager objects. A full-walk reproduction of the reader loop reported 0 layout mismatches
+and 0 unreadable UIDs on the player array. The staff array matched except one ordinary-vtable
+object whose person slot was not a vtable; that process then exited, and no export was taken.
 
 ---
 
@@ -69,7 +83,10 @@ layout fail loudly instead of producing plausible-looking garbage.
 | 2026-11-03 (Minor Update 1) | 26340721 | 27.0.0+2493426 | `0x57057D0` / `…818` / `…988` (+0x2000) | `0x4F779F0` / `0x4F77A08` / `0x4CC286C` |
 | 2026-11-10 (full release) | 26385295 | 27.0.1+2494687 | `0x5820810` / `…858` / `…9C8` | `0x508FCA0` / `0x508FCB8` / `0x4DC48CC` |
 | 2026-11-12 | 26577676 | 27.0.1+2503222 | unchanged | unchanged — **gate-only change** |
-| 2026-11-22 (current) | 26620374 | 27.1.0+2505117 | `0x587B8B8` / `…900` / `…A70` | `0x50EAC10` / `0x50EAC28` / `0x4E2170C` |
+| 2026-11-22 | 26620374 | 27.1.0+2505117 | `0x587B8B8` / `…900` / `…A70` | `0x50EAC10` / `0x50EAC28` / `0x4E2170C` |
+| 2026-11-24 | 26797085 | 27.1.1+2511875 | unchanged | `0x50EAAE0` / `0x50EAAF8` / `0x4E2170C` (−0x130 for both player-coach vtables) — **gate + vtable-only change** |
+| 2026-12-11 | 27154886 | 27.2.0+2531741 | `0x58D86C8` / `…710` / `…880` (+0x5CE10) | `0x5141830` / `0x5141848` / `0x4E7BF7C` (re-pinned individually; person offsets unchanged) — **arrays + vtables + gate change** |
+| 2026-12-15 (current, 27.2.1) | 27314995 | 27.2.1+2536568 | `0x58D96C8` / `…710` / `…880` (+0x1000) | `0x5142830` / `0x5142848` / `0x4E7CF7C` (+0x1000; person offsets unchanged) — **arrays + vtables + gate change** |
 
 Pattern: patches move the arrays and vtables; the person offsets (`0x288`, `0x380`, `0x100`,
 `0x440`) have been stable since 2026-10-30. One patch (27.0.1+2503222) changed only the build
@@ -101,12 +118,18 @@ string, which is why the gate compares a pair (build ID *and* product version).
 
 | Item | In the patch (26340721) | Shipped 1.5.0-fm27.2 |
 |---|---|---|
-| Arrays | `0x57057D0` / `0x5705818` / `0x5705988` | `0x587B8B8` / `0x587B900` / `0x587BA70` |
-| Player-coach vtables | `0x4F77A08` (player), `0x4F779F0` (staff) | `0x50EAC28`, `0x50EAC10` |
-| Human manager vtable | `0x4CC286C` | `0x4E2170C` |
-| `SUPPORTED_VERSION` | `27.0.0+2493426` | `27.1.0+2505117` |
-| `steamBuildId` | `26340721` | `26620374` |
+| Arrays | `0x57057D0` / `0x5705818` / `0x5705988` | `0x58D96C8` / `0x58D9710` / `0x58D9880` |
+| Player-coach vtables | `0x4F77A08` (player), `0x4F779F0` (staff) | `0x5142848`, `0x5142830` (re-pinned 2026-12-16; were `0x5141848`, `0x5141830`) |
+| Human manager vtable | `0x4CC286C` | `0x4E7CF7C` (was `0x4E7BF7C`) |
+| `SUPPORTED_VERSION` | `27.0.0+2493426` | `27.2.1+2536568` |
+| `steamBuildId` | `26340721` | `27314995` |
 | `ReaderHost.Version` | bumped `1.5.0-fm27.1` → `1.5.0-fm27.2` | `1.5.0-fm27.2` (same string, later offsets) |
+
+The shipped column reflects the 2026-12-16 re-pin for 27314995. That re-pin — like the 2026-12-15
+re-pin for 27154886 before it — was a byte patch to the same DLL, not a rebuild — see
+[fm27-build-27314995-reader-binary-patch.md](fm27-build-27314995-reader-binary-patch.md) (current)
+and [fm27-build-27154886-reader-binary-patch.md](fm27-build-27154886-reader-binary-patch.md)
+(previous, kept in `dist\reader-fm27.2.0-backup\`).
 
 What the patch *does* document about the design:
 
@@ -119,7 +142,7 @@ What the patch *does* document about the design:
   identity check, the three vtable literals, the two gate constants and the reader version string.
 
 **Consequence:** the reader version string is *not* a build discriminator — the 26340721 diff and
-the shipped 26620374 binary both call themselves `1.5.0-fm27.2`. Use the newest ledger entry for
+the shipped binary both call themselves `1.5.0-fm27.2` (26620374 and 26797085 alike). Use the newest ledger entry for
 locations and `probe`/`meta` for what a given binary actually supports. Never transplant RVAs from
 this patch into a current build.
 
@@ -132,6 +155,11 @@ this patch into a current build.
    pair method used before; verify counts against a live save.
 3. Update the gate constants (`SUPPORTED_VERSION`, `SUPPORTED_STEAM_BUILD`) and every `ArrayAt()` /
    vtable literal — three in the scan, two arrays in the identity check, three vtable comparisons.
+   With the source in `reader\`, edit `Fields.cs` / `Dumper.cs` and rebuild (`reader\README.md`,
+   .NET 10 SDK required); copy only `FMSuperScout.Reader.dll` into `dist\reader\`. If no SDK can be
+   installed, the older fallback applies: the same edits as a byte patch to
+   `dist\reader\FMSuperScout.Reader.dll`; `docs/fm27-build-26797085-reader-binary-patch.md` records
+   the method, the exact offsets and the hash guards.
 4. Confirm the person offsets (`0x288`, `0x380`, `0x100`, `0x440`) still pass the dynamic
    self-check; a mismatch means the object layout changed and the field map, not just the gate,
    needs work.
@@ -159,4 +187,3 @@ worse than a clear "unsupported build" error.
   independent in-game verification of every hidden attribute, transfer flag or women's record.
 - Fee, interest and role-score models are FM26-calibrated and were not re-fitted for FM27.
 - The array identity check detects a reloaded or swapped save, not a field changing mid-scan.
-

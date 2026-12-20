@@ -12,8 +12,10 @@ const state = {
   wagePer: localStorage.getItem('fmss27_wageper') || 'w',   // salarisweergave: w(eek)/m(aand)/j(aar)
   lang: ['nl', 'en', 'fr', 'de'].includes(localStorage.getItem('fmss27_lang')) ? localStorage.getItem('fmss27_lang') : 'nl',
   showPot: false,
+  highlightMeta: localStorage.getItem('fmss27_highlightmeta') === '1',   // meta-gewichten markeren in het profiel
   myTeam: 'all',   // teamchip bij "Mijn club": all | first | res | youth
   clubFilter: '',  // klik-filter op een clubnaam in de tabel (chip wist hem weer)
+  clubSet: [],     // shift-klik: meerdere clubs tegelijk (Clubs-tab of shift-klik in de tabel)
   hideCapa: localStorage.getItem('fmss27_hidecapa') === '1',
   hideMeta: localStorage.getItem('fmss27_hidemeta') === '1',   // meta-score los van de overige verborgen stats
   role: localStorage.getItem('fmss27_role') || '',
@@ -24,6 +26,9 @@ const state = {
   colCfg: jread('fmss27_cols', {}),  // per modus: {order:[], hidden:[]}
   colW: jread('fmss27_colw', {}),    // per modus: {kolomkey: breedte px}
   advF: jread('fmss27_adv', []),     // attribuutfilter-regels [{k,min,max}]
+  notes: jread('fmss27_notes', {}),  // eigen scoutingnotities per FM-uid: {id:{t,tags,at,n,c}}
+  recent: jread('fmss27_recent', []), // laatst bekeken profielen (max 8)
+  scrollMem: {},                      // scrollpositie per tabel-tab (niet bewaard)
   hist: null,        // {dates, refIdx, map: Map<uid,[caRef,paRef,firstIdx]>} uit /api/history/deltas
   histPeriod: localStorage.getItem('fmss27_histperiod') || 'y1',
   bestXiFormation: '4-3-3',
@@ -113,6 +118,8 @@ const I18N = {
     hiddenTitle: 'Verborgen kenmerken', a_Consistency: 'Constantheid', a_ImportantMatches: 'Grote wedstrijden',
     a_InjuryProneness: 'Blessuregevoeligheid', a_Versatility: 'Veelzijdigheid', a_Dirtiness: 'Vals spel',
     showPot: 'Toon geschatte potentie', potNote: 'geschatte waarden op potentieel (PA)',
+    highlightMeta: 'Meta-gewichten markeren',
+    highlightMetaHint: 'Markeert de attributen die meetellen in de meta-weging van zijn hoofdpositie ({pos}).',
     loanOut: 'verhuurd aan {c}', loanIn: 'gehuurd van {c}', ownerLabel: 'Moederclub',
     clubless: 'clubloos', clubUnknown: 'onbekende club', copied: 'Gekopieerd',
     copyNameTip: 'Klik = kopieer naam', slEmpty: 'Shortlist leeg',
@@ -130,6 +137,15 @@ const I18N = {
     colHint: 'Sleep om te verplaatsen · rechtsklik voor kolommen', colsTitle: 'Kolommen tonen', colsReset: 'Standaard herstellen',
     g_technical: 'Technisch', g_setpieces: 'Standaardsituaties', g_mental: 'Mentaal', g_physical: 'Fysiek', g_goalkeeping: 'Keepen',
     staffAttrs: 'Staf-attributen',
+    staffCoaching: 'Coaching-attributen', staffMental: 'Mentale attributen', staffKnowledge: 'Kennis', staffMedical: 'Medisch',
+    trSection: 'Training', trTitle: 'Trainingsbeoordeling', trCat: 'Categorie', trMinStars: 'Min. sterren',
+    trDualRole: 'Dubbele rol', trWorkload: 'Werkdruk %',
+    tr_atk_tac: 'Aanvallen – Tactisch', tr_atk_tec: 'Aanvallen – Technisch',
+    tr_pos_tac: 'Balbezit – Tactisch', tr_pos_tec: 'Balbezit – Technisch',
+    tr_def_tac: 'Verdedigen – Tactisch', tr_def_tec: 'Verdedigen – Technisch',
+    tr_setp: 'Standaardsituaties – Totaal', tr_fit: 'Fitheid – Totaal', tr_gk: 'Keepen – Totaal',
+    trc_atk_tac: 'Aanv. tact.', trc_atk_tec: 'Aanv. tech.', trc_pos_tac: 'Bezit tact.', trc_pos_tec: 'Bezit tech.',
+    trc_def_tac: 'Verd. tact.', trc_def_tec: 'Verd. tech.', trc_setp: 'Standaard', trc_fit: 'Fitheid', trc_gk: 'Keepen',
     clearAll: 'alles wissen', chipSearch: 'Zoek',
     loading: 'Data laden…',
     parsing: 'Data verwerken…',
@@ -143,6 +159,23 @@ const I18N = {
     step3: 'De data laadt vanzelf zodra de dump klaar is',
     playersWord: 'spelers', staffWord: 'staf', clickClubFilter: 'Klik = filter op jouw club', repWord: 'reputatie',
     filterByClub: 'Klik = filter op deze club', filterByNat: 'Klik = filter op deze nationaliteit', filterByPos: 'Klik = filter op deze positie',
+    c_note: 'Notitie', noteAny: 'Met notitie', notePh: 'Eigen notitie… (bron, twijfels, afspraken)',
+    noteSaved: 'Bijgewerkt {d}', noteEmpty: 'Nog geen notitie', noteFull: 'Notities opslaan mislukt (opslag vol?)',
+    noteNoNotes: 'Nog geen notities', noteImported: '{n} notities geïmporteerd', noteImportErr: 'Bestand niet gelezen',
+    notesLabel: 'Notities', noteExportBtn: 'Exporteren', noteImportBtn: 'Importeren…',
+    noteHint: 'Eigen aantekeningen per speler, met vaste tags. Ze staan in deze browser, niet in de dump.',
+    ntag_buy: 'Kopen', ntag_loan: 'Huren', ntag_watch: 'Volgen', ntag_sell: 'Verkopen', ntag_doubt: 'Twijfel', ntag_no: 'Afgewezen',
+    exportViewBtn: 'CSV', exportViewTip: 'Exporteer de zichtbare rijen en kolommen als CSV', viewEmpty: 'Geen rijen om te exporteren',
+    backupLabel: 'Shortlist & presets', backupImported: '{n} spelers en {m} presets geïmporteerd',
+    clubsLabel: 'Clubs', filterClubMulti: 'Klik = filter op deze club · shift-klik = meerdere clubs',
+    anContracts: 'Contracten & salaris', anWageBill: 'Loonlijst {w}', anFreeWage: 'Vrijvallend loon binnen 12 mnd: {w}',
+    anUnknownContracts: '{n} zonder contractdatum', anFilterBtn: 'Filter',
+    cb_m6: 'Verloopt ≤ 6 mnd', cb_m12: '6–12 mnd', cb_y2: '1–2 jaar', cb_more: '2 jaar +',
+    anSince: 'Sinds {d}', anSquadDelta: '{n} spelers gemeten · gem. {g} CA', anRisers: 'Stijgers', anFallers: 'Dalers', anNewSquad: 'Nieuw in de selectie',
+    simTitle: 'Vergelijkbare spelers', simFind: 'Zoek', simBusy: 'Zoeken…', simNone: 'Geen vergelijkbare spelers gevonden',
+    scatterTitle: 'Spreiding', scatterEmpty: 'Geen data voor deze assen',
+    sg_GK: 'Keeper', sg_DEF: 'Verdediging', sg_MID: 'Middenveld', sg_ATT: 'Aanval',
+    recentTitle: 'Recent',
     roleFit: 'Tactische rol', roleColHdr: 'Rol', roleAny: 'Geen rol gekozen', bestRoles: 'Beste rollen',
     compare: 'Vergelijk', comparing: 'Vergelijken', addCompare: 'Vergelijk', compareFull: 'Max. 3 spelers',
     cmpTitle: 'Spelervergelijking', cmpValue: 'Waarde', cmpTopRole: 'Beste rol',
@@ -178,6 +211,9 @@ const I18N = {
     c_meta: 'Meta', metaLabel: 'Meta-score', c_metapa: 'PA-meta',
     metaHint: 'Gewogen gemiddelde (1-20) op de FM27-weging van zijn positie: spits, vleugel/AM, wingback/back, centrale verdediger of middenveld. Bij meerdere posities telt de zwaardere positie harder mee (spits het meest, middenveld het minst). Keepers: FM27-weging (Behendigheid, Reflexen).\n\n15+ elite, 13-15 sterk, 11-13 degelijk.',
     metaPaHint: 'Dezelfde positionele meta-weging, toegepast op de attributen die hij op zijn potentieel (PA) naar verwachting haalt. Projectie volgt het groeiprofiel van zijn positiegroep; fysieke groei stopt na 23.\n\nUitontwikkeld = gelijk aan Meta. Sorteer hierop voor de meta-toppers van morgen.',
+    trHint: 'Geschatte trainingssterren per categorie, berekend uit de stafattributen (FM27-formule): gewogen categorie-attributen (gewichten samen 3, max 60 punten) + Motiveren, Gezag en Vastberadenheid (max 40 punten). 90+ = 5.0★ en elke 10 punten minder = een halve ster minder.\n\nDe dump bevat geen sterren; dit is een berekening. Dubbele rol (×0.75) en werkdruk zijn simulatie-opties.',
+    trBreakdown: 'Ruw {raw} = attributen {coaching} + DDM {ddm}',
+    trEffective: 'Effectief {eff} (dubbele rol, werkdruk {time}%)',
     verWarn: 'FM-versie {v} gedetecteerd; de uitlezing is geijkt op {s}.x. Data mogelijk onbetrouwbaar tot een update van FMSuperScout.',
     verWarnOldDump: 'Deze data komt van een oudere FMSuperScout-plugin. Alles werkt, maar haal verse data op (Nieuwe data in FM27 met je save geladen) voor het beste resultaat.',
     bestXi: 'Beste XI', bestXiTitle: 'Beste XI & bank', xiBench: 'Mijn bank',
@@ -267,6 +303,8 @@ const I18N = {
     hiddenTitle: 'Hidden', a_Consistency: 'Consistency', a_ImportantMatches: 'Big matches',
     a_InjuryProneness: 'Injury proneness', a_Versatility: 'Versatility', a_Dirtiness: 'Dirtiness',
     showPot: 'Show estimated potential', potNote: 'estimated values at potential (PA)',
+    highlightMeta: 'Highlight Meta',
+    highlightMetaHint: 'Marks the attributes that count in the meta weighting for his main position ({pos}).',
     loanOut: 'on loan at {c}', loanIn: 'on loan from {c}', ownerLabel: 'Parent club',
     clubless: 'free agent', clubUnknown: 'unknown club', copied: 'Copied',
     copyNameTip: 'Click = copy name', slEmpty: 'Shortlist is empty',
@@ -284,6 +322,15 @@ const I18N = {
     colHint: 'Drag to reorder · right-click for columns', colsTitle: 'Show columns', colsReset: 'Reset to default',
     g_technical: 'Technical', g_setpieces: 'Set Pieces', g_mental: 'Mental', g_physical: 'Physical', g_goalkeeping: 'Goalkeeping',
     staffAttrs: 'Staff attributes',
+    staffCoaching: 'Coaching Attributes', staffMental: 'Mental Attributes', staffKnowledge: 'Knowledge', staffMedical: 'Medical',
+    trSection: 'Training', trTitle: 'Training ratings', trCat: 'Category', trMinStars: 'Min. stars',
+    trDualRole: 'Dual role', trWorkload: 'Workload %',
+    tr_atk_tac: 'Attacking – Tactical', tr_atk_tec: 'Attacking – Technical',
+    tr_pos_tac: 'Possession – Tactical', tr_pos_tec: 'Possession – Technical',
+    tr_def_tac: 'Defending – Tactical', tr_def_tec: 'Defending – Technical',
+    tr_setp: 'Set Pieces – Overall', tr_fit: 'Fitness – Overall', tr_gk: 'Goalkeeping – Overall',
+    trc_atk_tac: 'Att. tactical', trc_atk_tec: 'Att. technical', trc_pos_tac: 'Poss. tactical', trc_pos_tec: 'Poss. technical',
+    trc_def_tac: 'Def. tactical', trc_def_tec: 'Def. technical', trc_setp: 'Set pieces', trc_fit: 'Fitness', trc_gk: 'Goalkeeping',
     clearAll: 'clear all', chipSearch: 'Search',
     loading: 'Loading data…',
     parsing: 'Processing data…',
@@ -297,6 +344,23 @@ const I18N = {
     step3: 'The data loads automatically once the dump is ready',
     playersWord: 'players', staffWord: 'staff', clickClubFilter: 'Click = filter on your club', repWord: 'reputation',
     filterByClub: 'Click = filter on this club', filterByNat: 'Click = filter on this nationality', filterByPos: 'Click = filter on this position',
+    c_note: 'Note', noteAny: 'Has note', notePh: 'Your own note… (source, doubts, agreements)',
+    noteSaved: 'Updated {d}', noteEmpty: 'No note yet', noteFull: 'Saving notes failed (storage full?)',
+    noteNoNotes: 'No notes yet', noteImported: '{n} notes imported', noteImportErr: 'Could not read the file',
+    notesLabel: 'Notes', noteExportBtn: 'Export', noteImportBtn: 'Import…',
+    noteHint: 'Your own notes per player, with fixed tags. They live in this browser, not in the dump.',
+    ntag_buy: 'Buy', ntag_loan: 'Loan', ntag_watch: 'Watch', ntag_sell: 'Sell', ntag_doubt: 'Unsure', ntag_no: 'Rejected',
+    exportViewBtn: 'CSV', exportViewTip: 'Export the visible rows and columns as CSV', viewEmpty: 'Nothing to export',
+    backupLabel: 'Shortlist & presets', backupImported: '{n} players and {m} presets imported',
+    clubsLabel: 'Clubs', filterClubMulti: 'Click = filter this club · shift-click = several clubs',
+    anContracts: 'Contracts & wages', anWageBill: 'Wage bill {w}', anFreeWage: 'Wage freed within 12 months: {w}',
+    anUnknownContracts: '{n} without contract date', anFilterBtn: 'Filter',
+    cb_m6: 'Expires ≤ 6 m', cb_m12: '6–12 m', cb_y2: '1–2 yrs', cb_more: '2 yrs +',
+    anSince: 'Since {d}', anSquadDelta: '{n} players measured · avg {g} CA', anRisers: 'Risers', anFallers: 'Fallers', anNewSquad: 'New in squad',
+    simTitle: 'Similar players', simFind: 'Find', simBusy: 'Searching…', simNone: 'No similar players found',
+    scatterTitle: 'Spread', scatterEmpty: 'No data for these axes',
+    sg_GK: 'Goalkeeper', sg_DEF: 'Defence', sg_MID: 'Midfield', sg_ATT: 'Attack',
+    recentTitle: 'Recent',
     roleFit: 'Tactical role', roleColHdr: 'Role', roleAny: 'No role selected', bestRoles: 'Best roles',
     compare: 'Compare', comparing: 'Comparing', addCompare: 'Compare', compareFull: 'Max. 3 players',
     cmpTitle: 'Player comparison', cmpValue: 'Value', cmpTopRole: 'Best role',
@@ -332,6 +396,9 @@ const I18N = {
     c_meta: 'Meta', metaLabel: 'Meta score', c_metapa: 'PA meta',
     metaHint: 'Weighted average (1-20) on the FM27 weighting for his position: striker, winger/attacking mid, wing-back/full-back, centre-back or central midfield. With several positions, the higher-impact role counts more (striker most, midfield least). Goalkeepers: FM27 weighting (Agility, Reflexes).\n\n15+ elite, 13-15 strong, 11-13 decent.',
     metaPaHint: 'The same positional meta weighting, applied to the attributes he is expected to reach at his potential (PA). The projection follows his position group\'s growth profile; physical growth stops after 23.\n\nFully developed = same as Meta. Sort on this for tomorrow\'s meta stars.',
+    trHint: 'Estimated training stars per category, computed from the staff attributes (FM27 formula): weighted category attributes (weights total 3, max 60 points) + Motivating, Authority and Determination (max 40 points). 90+ = 5.0★ and every 10 points less = half a star less.\n\nThe dump carries no stars; this is a calculation. Dual role (×0.75) and workload are simulation options.',
+    trBreakdown: 'Raw {raw} = attributes {coaching} + DDM {ddm}',
+    trEffective: 'Effective {eff} (dual role, workload {time}%)',
     verWarn: 'FM version {v} detected; memory reading is calibrated for {s}.x. Data may be unreliable until FMSuperScout is updated.',
     verWarnOldDump: 'This data was made by an older FMSuperScout plugin. Everything works, but fetch fresh data (New data in FM27 with your save loaded) for the best results.',
     bestXi: 'Best XI', bestXiTitle: 'Best XI & bench', xiBench: 'My bench',
@@ -421,6 +488,8 @@ const I18N = {
     hiddenTitle: 'Caractéristiques cachées', a_Consistency: 'Régularité', a_ImportantMatches: 'Grands matchs',
     a_InjuryProneness: 'Fragilité', a_Versatility: 'Polyvalence', a_Dirtiness: 'Antijeu',
     showPot: 'Voir le potentiel estimé', potNote: 'valeurs estimées au potentiel (PA)',
+    highlightMeta: 'Surligner la Méta',
+    highlightMetaHint: 'Surligne les attributs qui comptent dans la pondération méta de son poste principal ({pos}).',
     loanOut: 'prêté à {c}', loanIn: 'prêté par {c}', ownerLabel: 'Club propriétaire',
     clubless: 'sans club', clubUnknown: 'club inconnu', copied: 'Copié',
     copyNameTip: 'Clic = copier le nom', slEmpty: 'Shortlist vide',
@@ -438,6 +507,15 @@ const I18N = {
     colHint: 'Glissez pour déplacer · clic droit pour les colonnes', colsTitle: 'Colonnes affichées', colsReset: 'Rétablir par défaut',
     g_technical: 'Technique', g_setpieces: 'Coups de pied arrêtés', g_mental: 'Mental', g_physical: 'Physique', g_goalkeeping: 'Gardien',
     staffAttrs: 'Attributs du staff',
+    staffCoaching: 'Attributs de coaching', staffMental: 'Attributs mentaux', staffKnowledge: 'Connaissances', staffMedical: 'Médical',
+    trSection: 'Entraînement', trTitle: 'Notes d\'entraînement', trCat: 'Catégorie', trMinStars: 'Étoiles min.',
+    trDualRole: 'Double rôle', trWorkload: 'Charge %',
+    tr_atk_tac: 'Attaque – Tactique', tr_atk_tec: 'Attaque – Technique',
+    tr_pos_tac: 'Possession – Tactique', tr_pos_tec: 'Possession – Technique',
+    tr_def_tac: 'Défense – Tactique', tr_def_tec: 'Défense – Technique',
+    tr_setp: 'Coups de pied arrêtés – Global', tr_fit: 'Physique – Global', tr_gk: 'Gardiens – Global',
+    trc_atk_tac: 'Att. tactique', trc_atk_tec: 'Att. technique', trc_pos_tac: 'Poss. tactique', trc_pos_tec: 'Poss. technique',
+    trc_def_tac: 'Déf. tactique', trc_def_tec: 'Déf. technique', trc_setp: 'Coups arrêtés', trc_fit: 'Physique', trc_gk: 'Gardiens',
     clearAll: 'tout effacer', chipSearch: 'Rechercher',
     loading: 'Chargement…',
     parsing: 'Traitement…',
@@ -451,6 +529,23 @@ const I18N = {
     step3: 'Les données se chargent dès que le dump est prêt',
     playersWord: 'joueurs', staffWord: 'staff', clickClubFilter: 'Clic = filtrer sur votre club', repWord: 'réputation',
     filterByClub: 'Clic = filtrer sur ce club', filterByNat: 'Clic = filtrer sur cette nationalité', filterByPos: 'Clic = filtrer sur ce poste',
+    c_note: 'Note', noteAny: 'Avec note', notePh: 'Votre note… (source, doutes, accords)',
+    noteSaved: 'Mis à jour {d}', noteEmpty: 'Pas encore de note', noteFull: 'Enregistrement impossible (stockage plein ?)',
+    noteNoNotes: 'Pas encore de notes', noteImported: '{n} notes importées', noteImportErr: 'Fichier illisible',
+    notesLabel: 'Notes', noteExportBtn: 'Exporter', noteImportBtn: 'Importer…',
+    noteHint: 'Vos notes par joueur, avec des tags fixes. Elles restent dans ce navigateur, pas dans le dump.',
+    ntag_buy: 'Acheter', ntag_loan: 'Prêt', ntag_watch: 'Suivre', ntag_sell: 'Vendre', ntag_doubt: 'Doute', ntag_no: 'Écarté',
+    exportViewBtn: 'CSV', exportViewTip: 'Exporter les lignes et colonnes visibles en CSV', viewEmpty: 'Rien à exporter',
+    backupLabel: 'Shortlist et presets', backupImported: '{n} joueurs et {m} presets importés',
+    clubsLabel: 'Clubs', filterClubMulti: 'Clic = filtrer ce club · maj+clic = plusieurs clubs',
+    anContracts: 'Contrats et salaires', anWageBill: 'Masse salariale {w}', anFreeWage: 'Salaires libérés sous 12 mois : {w}',
+    anUnknownContracts: '{n} sans date de contrat', anFilterBtn: 'Filtrer',
+    cb_m6: 'Expire ≤ 6 mois', cb_m12: '6–12 mois', cb_y2: '1–2 ans', cb_more: '2 ans +',
+    anSince: 'Depuis {d}', anSquadDelta: '{n} joueurs mesurés · moyenne {g} CA', anRisers: 'Progressions', anFallers: 'Régressions', anNewSquad: 'Nouveaux dans l\'effectif',
+    simTitle: 'Joueurs similaires', simFind: 'Chercher', simBusy: 'Recherche…', simNone: 'Aucun joueur similaire trouvé',
+    scatterTitle: 'Répartition', scatterEmpty: 'Aucune donnée pour ces axes',
+    sg_GK: 'Gardien', sg_DEF: 'Défense', sg_MID: 'Milieu', sg_ATT: 'Attaque',
+    recentTitle: 'Récents',
     roleFit: 'Rôle tactique', roleColHdr: 'Rôle', roleAny: 'Aucun rôle choisi', bestRoles: 'Meilleurs rôles',
     compare: 'Comparer', comparing: 'Comparaison', addCompare: 'Comparer', compareFull: '3 joueurs max.',
     cmpTitle: 'Comparaison de joueurs', cmpValue: 'Valeur', cmpTopRole: 'Meilleur rôle',
@@ -486,6 +581,9 @@ const I18N = {
     c_meta: 'Méta', metaLabel: 'Score méta', c_metapa: 'Méta PA',
     metaHint: 'Moyenne pondérée (1-20) selon la pondération FM27 de son poste : attaquant, ailier/milieu offensif, piston/latéral, défenseur central ou milieu central. Avec plusieurs postes, le rôle au plus fort impact pèse davantage (attaquant le plus, milieu le moins). Gardiens : pondération FM27 (Agilité, Réflexes).\n\n15+ élite, 13-15 fort, 11-13 correct.',
     metaPaHint: 'La même pondération méta par poste, appliquée aux attributs qu\'il devrait atteindre à son potentiel (PA). La projection suit le profil de progression de son groupe de postes ; le physique cesse de progresser après 23 ans.\n\nJoueur abouti = identique au Méta. Triez dessus pour trouver les stars méta de demain.',
+    trHint: 'Étoiles d\'entraînement estimées par catégorie, calculées à partir des attributs du staff (formule FM27) : attributs de catégorie pondérés (poids total 3, max 60 points) + Motivation, Autorité et Détermination (max 40 points). 90+ = 5.0★ et 10 points de moins = une demi-étoile de moins.\n\nLe dump ne contient pas d\'étoiles ; ceci est un calcul. Le double rôle (×0,75) et la charge de travail sont des options de simulation.',
+    trBreakdown: 'Brut {raw} = attributs {coaching} + DDM {ddm}',
+    trEffective: 'Effectif {eff} (double rôle, charge {time} %)',
     verWarn: 'Version FM {v} détectée ; la lecture est calibrée pour {s}.x. Données possiblement peu fiables avant une mise à jour de FMSuperScout.',
     verWarnOldDump: 'Ces données viennent d\'un plugin FMSuperScout plus ancien. Tout fonctionne, mais rechargez des données fraîches (Nouvelles données dans FM27, sauvegarde chargée) pour un meilleur résultat.',
     bestXi: 'Meilleur XI', bestXiTitle: 'Meilleur XI & banc', xiBench: 'Mon banc',
@@ -575,6 +673,8 @@ const I18N = {
     hiddenTitle: 'Versteckte Merkmale', a_Consistency: 'Konstanz', a_ImportantMatches: 'Wichtige Spiele',
     a_InjuryProneness: 'Verletzungsanfälligkeit', a_Versatility: 'Vielseitigkeit', a_Dirtiness: 'Unfairness',
     showPot: 'Geschätztes Potenzial anzeigen', potNote: 'geschätzte Werte beim Potenzial (PA)',
+    highlightMeta: 'Meta hervorheben',
+    highlightMetaHint: 'Markiert die Attribute, die in der Meta-Gewichtung seiner Hauptposition ({pos}) zählen.',
     loanOut: 'verliehen an {c}', loanIn: 'ausgeliehen von {c}', ownerLabel: 'Stammverein',
     clubless: 'vereinslos', clubUnknown: 'unbekannter Verein', copied: 'Kopiert',
     copyNameTip: 'Klick = Name kopieren', slEmpty: 'Shortlist leer',
@@ -592,6 +692,15 @@ const I18N = {
     colHint: 'Ziehen zum Verschieben · Rechtsklick für Spalten', colsTitle: 'Spalten anzeigen', colsReset: 'Standard wiederherstellen',
     g_technical: 'Technik', g_setpieces: 'Standards', g_mental: 'Mental', g_physical: 'Physis', g_goalkeeping: 'Torwart',
     staffAttrs: 'Mitarbeiter-Attribute',
+    staffCoaching: 'Trainerattribute', staffMental: 'Mentale Attribute', staffKnowledge: 'Wissen', staffMedical: 'Medizinisch',
+    trSection: 'Training', trTitle: 'Trainingsbewertungen', trCat: 'Kategorie', trMinStars: 'Min. Sterne',
+    trDualRole: 'Doppelrolle', trWorkload: 'Arbeitspensum %',
+    tr_atk_tac: 'Angriff – Taktik', tr_atk_tec: 'Angriff – Technik',
+    tr_pos_tac: 'Ballbesitz – Taktik', tr_pos_tec: 'Ballbesitz – Technik',
+    tr_def_tac: 'Abwehr – Taktik', tr_def_tec: 'Abwehr – Technik',
+    tr_setp: 'Standards – Gesamt', tr_fit: 'Fitness – Gesamt', tr_gk: 'Torwart – Gesamt',
+    trc_atk_tac: 'Angriff takt.', trc_atk_tec: 'Angriff tech.', trc_pos_tac: 'Ballbes. takt.', trc_pos_tec: 'Ballbes. tech.',
+    trc_def_tac: 'Abwehr takt.', trc_def_tec: 'Abwehr tech.', trc_setp: 'Standards', trc_fit: 'Fitness', trc_gk: 'Torwart',
     clearAll: 'alles leeren', chipSearch: 'Suchen',
     loading: 'Daten werden geladen…',
     parsing: 'Daten werden verarbeitet…',
@@ -605,6 +714,23 @@ const I18N = {
     step3: 'Die Daten laden automatisch, sobald der Dump fertig ist',
     playersWord: 'Spieler', staffWord: 'Mitarbeiter', clickClubFilter: 'Klick = nach deinem Verein filtern', repWord: 'Reputation',
     filterByClub: 'Klick = nach diesem Verein filtern', filterByNat: 'Klick = nach dieser Nationalität filtern', filterByPos: 'Klick = nach dieser Position filtern',
+    c_note: 'Notiz', noteAny: 'Mit Notiz', notePh: 'Eigene Notiz… (Quelle, Zweifel, Absprachen)',
+    noteSaved: 'Aktualisiert {d}', noteEmpty: 'Noch keine Notiz', noteFull: 'Notizen speichern fehlgeschlagen (Speicher voll?)',
+    noteNoNotes: 'Noch keine Notizen', noteImported: '{n} Notizen importiert', noteImportErr: 'Datei nicht lesbar',
+    notesLabel: 'Notizen', noteExportBtn: 'Exportieren', noteImportBtn: 'Importieren…',
+    noteHint: 'Eigene Notizen je Spieler, mit festen Tags. Sie liegen in diesem Browser, nicht im Dump.',
+    ntag_buy: 'Kaufen', ntag_loan: 'Leihe', ntag_watch: 'Beobachten', ntag_sell: 'Verkaufen', ntag_doubt: 'Unsicher', ntag_no: 'Abgelehnt',
+    exportViewBtn: 'CSV', exportViewTip: 'Sichtbare Zeilen und Spalten als CSV exportieren', viewEmpty: 'Nichts zu exportieren',
+    backupLabel: 'Shortlist & Presets', backupImported: '{n} Spieler und {m} Presets importiert',
+    clubsLabel: 'Vereine', filterClubMulti: 'Klick = diesen Verein filtern · Shift-Klick = mehrere Vereine',
+    anContracts: 'Verträge & Gehälter', anWageBill: 'Gehaltsliste {w}', anFreeWage: 'Frei werdende Gehälter in 12 Monaten: {w}',
+    anUnknownContracts: '{n} ohne Vertragsdatum', anFilterBtn: 'Filtern',
+    cb_m6: 'Läuft ≤ 6 Mon. aus', cb_m12: '6–12 Mon.', cb_y2: '1–2 Jahre', cb_more: '2 Jahre +',
+    anSince: 'Seit {d}', anSquadDelta: '{n} Spieler gemessen · Ø {g} CA', anRisers: 'Aufsteiger', anFallers: 'Absteiger', anNewSquad: 'Neu im Kader',
+    simTitle: 'Ähnliche Spieler', simFind: 'Suchen', simBusy: 'Suche…', simNone: 'Keine ähnlichen Spieler gefunden',
+    scatterTitle: 'Verteilung', scatterEmpty: 'Keine Daten für diese Achsen',
+    sg_GK: 'Torwart', sg_DEF: 'Abwehr', sg_MID: 'Mittelfeld', sg_ATT: 'Angriff',
+    recentTitle: 'Zuletzt',
     roleFit: 'Taktische Rolle', roleColHdr: 'Rolle', roleAny: 'Keine Rolle gewählt', bestRoles: 'Beste Rollen',
     compare: 'Vergleichen', comparing: 'Vergleich', addCompare: 'Vergleichen', compareFull: 'Max. 3 Spieler',
     cmpTitle: 'Spielervergleich', cmpValue: 'Wert', cmpTopRole: 'Beste Rolle',
@@ -640,6 +766,9 @@ const I18N = {
     c_meta: 'Meta', metaLabel: 'Meta-Score', c_metapa: 'PA-Meta',
     metaHint: 'Gewichteter Durchschnitt (1-20) nach der FM27-Gewichtung seiner Position: Stürmer, Flügel/offensives Mittelfeld, Flügel-/Außenverteidiger, Innenverteidiger oder zentrales Mittelfeld. Bei mehreren Positionen zählt die einflussreichere Rolle stärker (Stürmer am meisten, Mittelfeld am wenigsten). Torhüter: FM27-Gewichtung (Beweglichkeit, Reflexe).\n\n15+ Elite, 13-15 stark, 11-13 solide.',
     metaPaHint: 'Dieselbe positionelle Meta-Gewichtung, angewandt auf die Attribute, die er an seinem Potenzial (PA) voraussichtlich erreicht. Die Projektion folgt dem Wachstumsprofil seiner Positionsgruppe; Physis wächst nach 23 nicht mehr.\n\nAusentwickelt = gleich Meta. Sortiere danach für die Meta-Stars von morgen.',
+    trHint: 'Geschätzte Trainingssterne je Kategorie, berechnet aus den Mitarbeiterattributen (FM27-Formel): gewichtete Kategorieattribute (Gewichte zusammen 3, max. 60 Punkte) + Motivation, Autorität und Entschlossenheit (max. 40 Punkte). 90+ = 5.0★ und je 10 Punkte weniger = einen halben Stern weniger.\n\nDer Dump enthält keine Sterne; dies ist eine Berechnung. Doppelrolle (×0,75) und Arbeitspensum sind Simulationsoptionen.',
+    trBreakdown: 'Roh {raw} = Attribute {coaching} + DDM {ddm}',
+    trEffective: 'Effektiv {eff} (Doppelrolle, Arbeitspensum {time}%)',
     verWarn: 'FM-Version {v} erkannt; das Auslesen ist auf {s}.x geeicht. Daten bis zu einem FMSuperScout-Update möglicherweise unzuverlässig.',
     verWarnOldDump: 'Diese Daten stammen von einem älteren FMSuperScout-Plugin. Alles funktioniert, aber hole frische Daten (Neue Daten in FM27 mit geladenem Spielstand) für das beste Ergebnis.',
     bestXi: 'Beste XI', bestXiTitle: 'Beste XI & Bank', xiBench: 'Meine Bank',
@@ -759,15 +888,17 @@ const STAFF_ATTR_LABEL = {
     Onderhandelen: 'Onderhandelen', Tactische_kennis: 'Tactische kennis', Fysiotherapie: 'Fysiotherapie',
     Sportwetenschap: 'Sportwetenschap', Data_analyse: 'Data-analyse', Jeugd: 'Jeugd',
     KV_distributie: 'GK Distributie', KV_vangen: 'GK Balbeheersing', KV_reflexen: 'GK Reflexen',
+    Authority: 'Gezag', Adaptability: 'Aanpassingsvermogen',
   },
   en: {
     Aanvallen: 'Attacking', Verdedigen: 'Defending', Fitheid: 'Fitness', Balbezit: 'Possession',
     Technisch: 'Technical', Tactisch: 'Tactical', Standaardsituaties: 'Set Pieces',
-    Vastberadenheid: 'Determination', 'Man-management': 'Man Management', Motiveren: 'Motivating',
+    Vastberadenheid: 'Determination', 'Man-management': 'People Management', Motiveren: 'Motivating',
     Oordeel_vermogen: 'Judging Player Ability', Oordeel_potentie: 'Judging Player Potential', Oordeel_staf: 'Judging Staff Ability',
     Onderhandelen: 'Negotiating', Tactische_kennis: 'Tactical Knowledge', Fysiotherapie: 'Physiotherapy',
     Sportwetenschap: 'Sports Science', Data_analyse: 'Data Analysis', Jeugd: 'Working With Youngsters',
-    KV_distributie: 'GK Distribution', KV_vangen: 'GK Handling', KV_reflexen: 'GK Shot Stopping',
+    KV_distributie: 'GK Distribution', KV_vangen: 'GK Handling', KV_reflexen: 'Goalkeeping',
+    Authority: 'Authority', Adaptability: 'Adaptability',
   },
   fr: {
     Aanvallen: 'Attaque', Verdedigen: 'Défense', Fitheid: 'Physique', Balbezit: 'Possession',
@@ -777,6 +908,7 @@ const STAFF_ATTR_LABEL = {
     Onderhandelen: 'Négociation', Tactische_kennis: 'Connaissances tactiques', Fysiotherapie: 'Kinésithérapie',
     Sportwetenschap: 'Science du sport', Data_analyse: 'Analyse de données', Jeugd: 'Travail avec les jeunes',
     KV_distributie: 'Distribution GB', KV_vangen: 'Prise de balle GB', KV_reflexen: 'Arrêts GB',
+    Authority: 'Autorité', Adaptability: 'Adaptabilité',
   },
   de: {
     Aanvallen: 'Angriffsspiel', Verdedigen: 'Abwehrspiel', Fitheid: 'Fitness', Balbezit: 'Ballbesitz',
@@ -786,12 +918,137 @@ const STAFF_ATTR_LABEL = {
     Onderhandelen: 'Verhandeln', Tactische_kennis: 'Taktikkenntnisse', Fysiotherapie: 'Physiotherapie',
     Sportwetenschap: 'Sportwissenschaft', Data_analyse: 'Datenanalyse', Jeugd: 'Arbeit mit Jugendlichen',
     KV_distributie: 'TW-Passspiel', KV_vangen: 'TW-Fangsicherheit', KV_reflexen: 'TW-Schussabwehr',
+    Authority: 'Autorität', Adaptability: 'Anpassungsfähigkeit',
   },
 };
 const staffAttrName = k => ((STAFF_ATTR_LABEL[state.lang] || STAFF_ATTR_LABEL.en)[k] ?? String(k).replace(/_/g, ' '));
 // FM sorteert attributen binnen een groep alfabetisch in de taal van de game; wij dus ook,
 // op de vertaalde naam. Gebruikt door profiel, vergelijking en het attribuutfilter.
 const sortByLabel = keys => [...keys].sort((a, b) => attrName(a).localeCompare(attrName(b), state.lang));
+
+// FM27 staff-profile sections (same grouping as the in-game profile):
+// Coaching Attributes | Mental Attributes | Knowledge | Medical.
+const STAFF_ATTR_GROUPS = [
+  ['staffCoaching', ['Aanvallen', 'Verdedigen', 'Fitheid', 'KV_reflexen', 'Balbezit', 'Standaardsituaties', 'Tactisch', 'Technisch', 'Jeugd']],
+  ['staffMental', ['Adaptability', 'Authority', 'Vastberadenheid', 'Motiveren', 'Man-management']],
+  ['staffKnowledge', ['Oordeel_vermogen', 'Oordeel_potentie', 'Oordeel_staf', 'Onderhandelen', 'Tactische_kennis']],
+  ['staffMedical', ['Data_analyse', 'Fysiotherapie', 'Sportwetenschap']],
+];
+
+// ---------- FM27 trainingsbeoordeling per categorie (halve sterren) ----------
+// FM27 geeft elke coach per trainingscategorie een sterrenbeoordeling. De ruwe score
+// (0-100) bestaat uit gewogen categorie-attributen (gewichten samen 3 → max 60 punten)
+// plus Motiveren, Authority en Vastberadenheid, geschaald met 40/60 (max 40 punten).
+// 90-100 = 5.0★ en elke 10 punten minder is een halve ster minder. De dump bevat geen
+// sterren; dit is dus een berekening uit de attributen. De gewichtentabel staat op één
+// plek zodat hij makkelijk bij te stellen is (gewichten samen 3: 2.0 + 1.0, of 3.0 voor
+// één attribuut).
+// Gevalideerd tegen in-game sterren van 15 stafleden (o.a. Darío Silva, Javi Suárez en
+// R. Madrid-staf); let op: Possession weegt Tactisch/Technisch 2x en Balbezit 1x, terwijl
+// Attacking/Defending juist het eigen attribuut 2x wegen.
+// Volgorde = de volgorde die FM27 in het spel toont (bepaalt ook de standaard kolomvolgorde).
+const TRAINING_CATEGORIES = [
+  { id: 'atk_tac', attrs: [['Aanvallen', 2.0], ['Tactisch', 1.0]] },
+  { id: 'atk_tec', attrs: [['Aanvallen', 2.0], ['Technisch', 1.0]] },
+  { id: 'def_tac', attrs: [['Verdedigen', 2.0], ['Tactisch', 1.0]] },
+  { id: 'def_tec', attrs: [['Verdedigen', 2.0], ['Technisch', 1.0]] },
+  { id: 'pos_tac', attrs: [['Tactisch', 2.0], ['Balbezit', 1.0]] },
+  { id: 'pos_tec', attrs: [['Technisch', 2.0], ['Balbezit', 1.0]] },
+  { id: 'gk', attrs: [['KV_reflexen', 3.0]] },
+  { id: 'fit', attrs: [['Fitheid', 3.0]] },
+  { id: 'setp', attrs: [['Standaardsituaties', 2.0], ['Tactische_kennis', 1.0]] },
+];
+const trainingCatLabel = id => t('tr_' + id);
+const trainingAttrTip = cat => cat.attrs.map(([k, w]) => `${staffAttrName(k)} ×${w}`).join(' · ');
+// Dubbele rol en werkdruk staan niet in de dump: het zijn simulatie-opties in de
+// zijbalk (bewaard in localStorage), zodat je een tweede taak of deeltijd kunt doorrekenen.
+// De invoervelden zijn de bron van waarheid; zo werken presets en taalwissels vanzelf mee.
+function trainingOpts() {
+  const d = $('f-tr-dual'), ti = $('f-tr-time');
+  let timePct = 100;
+  if (ti && ti.value !== '') {
+    const n = Number(ti.value);
+    if (Number.isFinite(n)) timePct = Math.max(0, Math.min(100, Math.round(n)));
+  }
+  return { dual: !!(d && d.checked), timePct };
+}
+function saveTrainingOpts() {
+  const o = trainingOpts();
+  try {
+    localStorage.setItem('fmss27_tr_dual', o.dual ? '1' : '0');
+    localStorage.setItem('fmss27_tr_time', String(o.timePct));
+  } catch { }
+}
+function restoreTrainingOpts() {
+  let dual = false, timePct = 100;
+  try {
+    dual = localStorage.getItem('fmss27_tr_dual') === '1';
+    const raw = localStorage.getItem('fmss27_tr_time');
+    const n = raw == null ? NaN : Number(raw);
+    if (Number.isFinite(n)) timePct = Math.max(0, Math.min(100, Math.round(n)));
+  } catch { }
+  const d = $('f-tr-dual'), ti = $('f-tr-time');
+  if (d) d.checked = dual;
+  if (ti) ti.value = String(timePct);
+}
+
+// DDM-deel: (Motiveren + Authority + Vastberadenheid), geschaald met 40/60 en afgekapt.
+function trainingDdm(sa) {
+  if (!sa) return 0;
+  return Math.trunc((40 * ((sa.Motiveren || 0) + (sa.Authority || 0) + (sa.Vastberadenheid || 0))) / 60);
+}
+// Ruwe score → aantal halve sterren (0..10): 90-100 = 5.0★, 80-89 = 4.5★, enz.
+// Een effectieve score van 0 levert geen sterren op (wordt als – getoond).
+function trainingHalfStars(eff) {
+  return eff <= 0 ? 0 : eff >= 90 ? 10 : Math.floor(eff / 10) + 1;
+}
+// Kleurklasse (bestaande .g1-.g5): 4.5★+ groen, 3.5-4.0 lichtgroen, 2.5-3.0 oranje,
+// 1.5-2.0 lichtgrijs, 0.5-1.0 grijs.
+const trainingTier = hs => hs >= 9 ? 5 : hs >= 7 ? 4 : hs >= 5 ? 3 : hs >= 3 ? 2 : 1;
+// Score voor één categorie: gewogen attributen (afgekapt) + DDM, daarna dubbele rol
+// (×0.75, afgekapt) en werkdruksplitsing.
+function trainingParts(p, cat, opts) {
+  const sa = p && p.staffAttrs;
+  if (!sa || !cat) return null;
+  let sum = 0, known = false;
+  for (const [k, w] of cat.attrs) {
+    const v = sa[k];
+    if (v != null) { sum += w * v; known = true; }
+  }
+  if (!known) return null;
+  const coaching = Math.trunc(sum);
+  const ddm = trainingDdm(sa);
+  let raw = Math.min(100, coaching + ddm);
+  if (opts.dual) raw = Math.trunc(raw * 0.75);
+  // Werkdruk: de helft van de score staat vast, de andere helft schaalt met het deel
+  // van zijn tijd dat de coach aan deze categorie besteedt (100% = volle score).
+  const effective = raw - Math.floor((Math.floor(raw / 2) * (100 - opts.timePct)) / 100);
+  return { coaching, ddm, raw, effective, half: trainingHalfStars(effective) };
+}
+// Resultaat voor alle categorieën, gememoiseerd per coach op de (dual, time)-stand:
+// sorteren over 67k staf kost anders 9× dezelfde attribuutberekening per rij.
+function trainingRatings(p, opts = trainingOpts()) {
+  const key = (opts.dual ? 'd' : '-') + opts.timePct;
+  if (p._tr && p._tr.key === key) return p._tr.map;
+  const map = {};
+  for (const c of TRAINING_CATEGORIES) map[c.id] = trainingParts(p, c, opts);
+  p._tr = { key, map };
+  return map;
+}
+// Tabelkolommen: sorteren op de effectieve ruwe score, tonen als halve sterren met een
+// tooltip met de opbouw (attributen + DDM, plus effectief bij dubbele rol/werkdruk).
+const trainingColGet = catId => p => {
+  const r = trainingRatings(p)[catId];
+  return r ? r.effective : -1;
+};
+const trainingColRender = catId => p => {
+  const opts = trainingOpts();
+  const r = trainingRatings(p, opts)[catId];
+  if (!r || r.half <= 0) return '<span class="dim">–</span>';
+  let tip = tf('trBreakdown', { raw: r.raw, coaching: r.coaching, ddm: r.ddm });
+  if (opts.dual || opts.timePct < 100) tip += '\n' + tf('trEffective', { eff: r.effective, time: opts.timePct });
+  return `<span class="v g${trainingTier(r.half)}" data-tip="${escHtml(tip)}">${(r.half / 2).toFixed(1)}★</span>`;
+};
 
 // ---------- EU/EEA-landen ----------
 // Landnamen komen uit de dump in de TAAL WAARIN FM DRAAIT. Daarom staat dezelfde lijst
@@ -1128,6 +1385,7 @@ const PLAYER_COLS = [
   { key: 'sl', label: '★', star: true, w: 34 },
   { key: 'name', label: 'c_name', get: p => p.name, name: true, w: 180 },
   { key: 'age', label: 'c_age', num: true, get: p => getAge(p), w: 50 },
+  { key: 'note', label: 'c_note', get: p => noteOf(p).t || '', render: p => noteCell(p), defHidden: true, w: 190 },
   { key: 'pos', label: 'c_pos', get: p => posRank(p), render: p => posCell(p), w: 95 },
   { key: 'club', label: 'c_club', get: p => p.club || '', render: p => clubCell(p), w: 175 },
   { key: 'div', label: 'c_div', get: p => p.div || '', render: p => p.div ? escHtml(p.div) : '<span class="dim">–</span>', defHidden: true, w: 170 },
@@ -1157,10 +1415,17 @@ const STAFF_COLS = [
   { key: 'name', label: 'c_name', get: p => p.name, name: true, w: 180 },
   { key: 'age', label: 'c_age', num: true, get: p => getAge(p), w: 50 },
   { key: 'job', label: 'c_role', get: p => jobLabel(p), w: 150 },
+  { key: 'note', label: 'c_note', get: p => noteOf(p).t || '', render: p => noteCell(p), defHidden: true, w: 190 },
   { key: 'club', label: 'c_club', get: p => p.club || '', render: p => clubCell(p), w: 175 },
   { key: 'nat', label: 'c_nat', get: p => natsLabel(p), render: p => natCell(p), w: 115 },
   { key: 'ca', label: 'CA', num: true, get: p => p.ca, render: p => qHtml(p.ca), w: 56 },
   { key: 'pa', label: 'PA', num: true, get: p => p.pa, render: p => qHtml(p.pa), w: 56 },
+  // Trainingssterren per FM27-categorie (berekend uit de stafattributen, zie
+  // TRAINING_CATEGORIES): sorteerbaar op de effectieve ruwe score, getoond als halve sterren.
+  ...TRAINING_CATEGORIES.map((c, i) => ({
+    key: 'tr_' + c.id, label: 'trc_' + c.id, num: true, help: i === 0 ? 'trHint' : undefined,
+    get: trainingColGet(c.id), render: trainingColRender(c.id), w: 78,
+  })),
   { key: 'wage', label: 'c_wage', num: true, get: p => p.wage, fmt: fmtWage, w: 100 },
   { key: 'expires', label: 'c_expires', get: p => p.expires, fmt: fmtDate, tdCls: p => expiresHtml(p).cls, w: 110 },
   { key: 'clubRep', label: 'c_clubrep', num: true, get: p => p.clubRep || 0, defHidden: true, w: 85 },
@@ -1712,6 +1977,23 @@ const META_GK_W = {
   ImportantMatches: 5.4, Acceleration: 4.9, Anticipation: 4.9,
   CommandOfArea: 4.4, Handling: 2.9,
 };
+// Hoofdpositie voor de meta-highlight: de dump sorteert posArr op positievaardigheid
+// (hoogste eerst), dus de eerste positie is de hoofdpositie. Nieuwe dumps met posNat
+// (alleen natuurlijke posities) gebruiken die als leidende lijst.
+function mainPositionOf(p) {
+  const arr = (p.posNat && p.posNat.length) ? p.posNat : (p.posArr || []);
+  if (arr.length) return arr[0];
+  return String(p.pos || '').split(/,\s*/).filter(Boolean)[0] || null;
+}
+// Gewichtentabel van de hoofdpositie. Keepers hebben hun eigen tabel; een onbekende
+// positie levert null op, zodat de highlight niets markeert.
+function metaWeightsForMainPos(p) {
+  const pos = mainPositionOf(p);
+  if (pos === 'GK') return META_GK_W;
+  const g = pos ? META_POS_OF[pos] : null;
+  if (g) return META_POS_W[g];
+  return (p.posArr || []).includes('GK') ? META_GK_W : null;
+}
 // Pressure, Professionalism, Consistency en Important Matches gebruiken 0 voor "onbekend".
 // Een PA-projectie bevat die verborgen velden niet; dan telt de huidige waarde mee.
 function metaAttr(p, attrs, k) {
@@ -1801,6 +2083,62 @@ function growthHtml(p) {
   return `<span class="gr-${g > 0 ? 'up' : 'down'}">${g > 0 ? '+' : '−'}${Math.abs(g)}</span>`;
 }
 
+// ---------- vergelijkbare spelers ----------
+// Gewogen attribuutafstand binnen dezelfde FM27-positiegroep(en): dezelfde weging als de
+// meta-score, maar per attribuut het absolute verschil, geschaald zodat 20 punten verschil
+// op een attribuut 0 % gelijkenis geeft. Eerst filteren op positiegebied/leeftijd/PA (goed-
+// koop), dán pas de afstand berekenen — anders loopt dit bij 181k spelers seconden.
+const POS_IN_GROUP = {};
+for (const [pos, g] of Object.entries(META_POS_OF)) (POS_IN_GROUP[g] || (POS_IN_GROUP[g] = [])).push(pos);
+function simWeights(p) {
+  const gs = (p.posArr || []).includes('GK') ? ['GK'] : (metaGroupsOf(p).length ? metaGroupsOf(p) : Object.keys(META_POS_W));
+  const W = {};
+  for (const g of gs) {
+    const src = g === 'GK' ? META_GK_W : META_POS_W[g];
+    const imp = META_POS_IMPACT[g] || 1;
+    for (const k in src) W[k] = (W[k] || 0) + src[k] * imp;
+  }
+  return { W, groups: gs };
+}
+function simScore(a, b, W) {
+  let sum = 0, w = 0;
+  for (const k in W) {
+    const share = W[k];
+    if (!(share > 0)) continue;
+    const va = metaAttr(a, a.attrs, k), vb = metaAttr(b, b.attrs, k);
+    if (va == null || vb == null) continue;
+    sum += Math.abs(va - vb) * share; w += share;
+  }
+  return w ? 100 - (sum / w) * 5 : null;
+}
+function similarPlayers(p, n = 8) {
+  const { W, groups } = simWeights(p);
+  const allowed = new Set();
+  for (const g of groups) for (const pos of POS_IN_GROUP[g] || []) allowed.add(pos);
+  if ((p.posArr || []).includes('GK')) allowed.add('GK');
+  const age = getAge(p), pa = p.pa || 0;
+  const out = [];
+  for (const q of state.players) {
+    if (q.id === p.id || !q.attrs) continue;
+    if (allowed.size && !(q.posArr || []).some(x => allowed.has(x))) continue;
+    const qa = getAge(q);
+    if (age && qa && Math.abs(qa - age) > 4) continue;
+    if (!state.hideCapa && pa && q.pa && Math.abs(q.pa - pa) > 25) continue;
+    const s = simScore(p, q, W);
+    if (s != null && s > 50) out.push({ q, s });
+  }
+  out.sort((a, b) => b.s - a.s);
+  return out.slice(0, n);
+}
+function similarHtml(list) {
+  if (!list.length) return `<div class="an-empty">${t('simNone')}</div>`;
+  return list.map(({ q, s }) => `<div class="sim-row" data-pid="${q.id}">
+    <span class="sim-name">${escHtml(q.name)}</span>
+    <span class="sim-sub">${getAge(q) || '?'} · ${escHtml(q.club || t('clubless'))}</span>
+    <span class="sim-bar"><i style="width:${Math.max(4, Math.round(s))}%"></i></span>
+    <span class="sim-v">${Math.round(s)}</span>
+  </div>`).join('');
+}
 // ---------- posities & veld ----------
 const PITCH = [
   ['ST', 50, 9], ['AML', 17, 24], ['AMC', 50, 24], ['AMR', 83, 24],
@@ -1861,8 +2199,16 @@ function resetTableScroll() {
   const w = $('table-wrap');
   if (w) w.scrollTop = 0;
 }
-function filterByClub(club) {
-  state.clubFilter = state.clubFilter === club ? '' : club;
+function filterByClub(club, additive) {
+  if (additive) {
+    // Shift-klik = meerdere clubs naast elkaar: één club uit de set halen als hij er al in zit.
+    const i = state.clubSet.indexOf(club);
+    if (i >= 0) state.clubSet.splice(i, 1); else state.clubSet.push(club);
+    state.clubFilter = '';
+  } else {
+    state.clubSet = [];
+    state.clubFilter = state.clubFilter === club ? '' : club;
+  }
   resetTableScroll();
   applyFilters();
 }
@@ -2036,6 +2382,7 @@ async function loadDump(force = false) {
       return false;
     }
     localStorage.setItem('fmss27_loadmark', '1');
+    perfMark('start');
     const b = $('banner');
     b.className = 'scanning'; b.innerHTML = bannerMsg('hourglass', t('loading')); b.onclick = null;
     // Streamend binnenhalen én parsen, met echte voortgang (bytes / Content-Length).
@@ -2068,6 +2415,7 @@ async function loadDump(force = false) {
     // waarschuwingsbanner (zie renderVerWarn) in plaats van een fout.
     if (!data._complete || !data.meta || !data.meta.generated)
       throw new Error(t('dumpIncomplete'));
+    perfMark('parsed');
     b.className = 'hidden';
     // Spookrecords eruit: FM genereert newgens alvast in het geheugen (o.a. voor de
     // jeugdintake) vóórdat ze in de spelwereld bestaan. Kenmerk: clubloos én reputatie
@@ -2100,11 +2448,13 @@ async function loadDump(force = false) {
     loadError = null; renderEmptyState();
     $('empty-state').classList.add('hidden');
     buildStaffRoles();
+    buildTrainingCatOptions();
     buildGenderFilter();
     buildFootOptions();
     buildDivisions();   // divisiefilter vullen zodra er dump-data met divisies is
     renderTable();      // nieuwe dump kan de kolomset raken (bv. groei-kolom)
     applyFilters();
+    perfMark('first render');
     // Historie komt ná de eerste render binnen: de lijst hoeft er niet op te wachten.
     // Trends bijwerken en daarna pas de groeidata ophalen: de momentopname van déze dump
     // moet erin staan, anders ontbreekt de nieuwste datum en klopt "nieuw sinds" niet.
@@ -2112,6 +2462,8 @@ async function loadDump(force = false) {
     setTimeout(() => postHistorySnapshot().then(loadHistDeltas).then(() => {
       renderDevSection();
       if (histReady()) { renderTable(); applyFilters(); renderIntakeBar(); }
+      perfMark('history');
+      perfRender();
     }), 100);
     // Seizoensrapport eerst (rolt het in-game seizoen over 1 juli?), daarna pas de
     // gloed: die blijft vanzelf stil zolang het rapportkaartje open staat.
@@ -2266,7 +2618,7 @@ function renderVerWarn() {
   const el = $('ver-warn');
   const m = state.meta;
   if (m.gameVersion && m.versionOk === false) {
-    el.innerHTML = bannerMsg('warning', tf('verWarn', { v: m.gameVersion, s: m.supportedVersion || '27.0.1+2503222' }));
+    el.innerHTML = bannerMsg('warning', tf('verWarn', { v: m.gameVersion, s: m.supportedVersion || '27.2.1+2536568' }));
     el.classList.remove('hidden');
   } else if (m.generated && !m.readerVersion && !m.pluginVersion) {
     el.innerHTML = bannerMsg('warning', t('verWarnOldDump'));
@@ -2290,6 +2642,15 @@ function buildStaffRoles() {
   $('f-staffrole').innerHTML = `<option value="">${t('all')}</option>` +
     items.map(x => `<option value="${escHtml(x.v)}">${escHtml(x.l)}</option>`).join('');
   $('f-staffrole').value = cur;
+}
+// Categorie-select van het trainingssterren-filter (staf): labels meevertalen met de taal.
+function buildTrainingCatOptions() {
+  const sel = $('f-tr-cat');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${t('all')}</option>` +
+    TRAINING_CATEGORIES.map(c => `<option value="${c.id}">${escHtml(trainingCatLabel(c.id))}</option>`).join('');
+  sel.value = TRAINING_CATEGORIES.some(c => c.id === cur) ? cur : '';
 }
 // Geslacht-filter: alleen zichtbaar als de geladen data écht gemengd is (scan met
 // "Beide"); in een puur mannen- of vrouwenbestand is hij ruis. Waardes m/v zijn
@@ -2315,6 +2676,20 @@ function buildFootOptions() {
   $('f-foot').innerHTML = `<option value="">${t('all')}</option>` +
     vals.map(v => `<option value="${escHtml(v)}">${escHtml(footLabel({ foot: v }))}</option>`).join('');
   $('f-foot').value = vals.includes(cur) ? cur : '';
+}
+// ---------- notities & tags ----------
+// Vaste taglijst i.p.v. vrij invoerbare labels: één filter-select, geen tag-beheer-UI en
+// elke tag is per taal te vertalen. Vrije tekst hoort in het notitieveld in het profiel.
+// Waarden zijn stabiel (opslag/export), de labels komen uit de i18n-tabel (ntag_*).
+const NOTE_TAGS = ['buy', 'loan', 'watch', 'sell', 'doubt', 'no'];
+const noteTagLabel = tag => t('ntag_' + tag);
+// Filter-select: alle / met notitie / per tag. Opties hebben vaste labels, dus alleen
+// bij een taalwissel opnieuw opbouwen (applyLang).
+function buildNoteOptions() {
+  const cur = $('f-note').value;
+  $('f-note').innerHTML = `<option value="">${t('all')}</option><option value="any">${escHtml(t('noteAny'))}</option>` +
+    NOTE_TAGS.map(x => `<option value="${x}">${escHtml(noteTagLabel(x))}</option>`).join('');
+  $('f-note').value = cur === 'any' || NOTE_TAGS.includes(cur) ? cur : '';
 }
 // Divisie-select: vult zich uit de aanwezige div-waarden; blijft verborgen zolang de
 // plugin nog geen divisie meestuurt (div is momenteel leeg in de dump).
@@ -2453,6 +2828,7 @@ function monthsUntil(expires) {
 }
 
 function applyFilters() {
+  const _pf = PERF ? performance.now() : 0;
   let rows = state.mode === 'staff' ? state.staff : state.players;
   const name = $('f-name').value.trim().toLowerCase();
   const ageMin = +$('f-age-min').value || 0, ageMax = +$('f-age-max').value || 99;
@@ -2483,8 +2859,11 @@ function applyFilters() {
   const minInterest = +$('f-interest').value || 0;
   const tstatus = $('f-tstatus').value, contractF = $('f-contract').value;
   const onlySl = $('f-shortlist').checked || state.mode === 'shortlist';
+  const noteF = $('f-note').value;   // '' = alle, 'any' = met notitie, anders één tag
   const advRules = state.mode === 'staff' ? [] : activeAdvRules();   // staf heeft geen veld-attributen
   const staffRole = $('f-staffrole').value;
+  const trCat = $('f-tr-cat').value, trMin = +$('f-tr-min').value || 0;
+  const wantTr = state.mode === 'staff' && !!trCat && trMin > 0;   // trainingssterren-filter (staf)
   const gsel = $('f-gender').value;   // '' = beide, 'm' = mannen, 'v' = vrouwen
   const divVal = $('f-div').value.trim().toLowerCase();   // zoekbalk: substring, hoofdletterongevoelig
   const myClub = (state.meta.myClub || '').toLowerCase();
@@ -2493,6 +2872,12 @@ function applyFilters() {
   state.filtered = rows.filter(p => {
     if (!p.name || !p.name.trim() || p.name.trim() === '?') return false;   // naamloze stubs verbergen
       if (onlySl && !state.shortlist.has(p.id)) return false;
+    // Eigen notities: 'any' = er is een notitie of tag, anders moet die tag erbij zitten.
+    if (noteF) {
+      const nt = state.notes[p.id];
+      if (!nt) return false;
+      if (noteF !== 'any' && !(nt.tags || []).includes(noteF)) return false;
+    }
     // Zoek-haystack per speler cachen: 2 toLowerCase-allocaties per rij per toetsaanslag
     // wordt één .includes op een vaste string. Een NUL-teken (\u0000) als scheiding kan nooit in de
     // zoekterm zitten, dus de matchsemantiek (naam óf club bevat de term) is identiek.
@@ -2500,6 +2885,7 @@ function applyFilters() {
     // Klik-filter op een clubnaam uit de tabel: exacte naam (het zoekveld blijft
     // substring-matchen over naam én club).
     if (state.clubFilter && (p.club || '') !== state.clubFilter) return false;
+    if (state.clubSet.length && !state.clubSet.includes(p.club || '')) return false;
     const age = getAge(p);
     if (age < ageMin || age > ageMax) return false;
     if ((p.ca ?? 0) < caMin || (p.ca ?? 0) > caMax) return false;
@@ -2554,6 +2940,10 @@ function applyFilters() {
     }
     if (activePos.size && !(p.posArr || []).some(x => activePos.has(x))) return false;
     if (state.mode === 'staff' && staffRole && p.job !== staffRole) return false;
+    if (wantTr) {
+      const tr = trainingRatings(p)[trCat];
+      if (!tr || tr.half < trMin) return false;
+    }
     if (gsel === 'm' && p.gender === 1) return false;
     if (gsel === 'v' && p.gender !== 1) return false;
     if (divVal && !(p.div || '').toLowerCase().includes(divVal)) return false;
@@ -2567,6 +2957,7 @@ function applyFilters() {
   // renderTable() — een volledige headerrebuild + hermeting per toetsaanslag was zonde.
   renderVisible();
   syncHeadStar();
+  if (PERF) { perfFilterMs = performance.now() - _pf; perfRender(); }
 }
 
 // Stip op de sectiekop zodra er binnen die sectie een filter actief is; zo zie je ook
@@ -2582,8 +2973,9 @@ function updateSecDots() {
       && (['f-growth-min', 'f-growth-max'].some(id => val(id)) || $('f-new').checked),
     physical: ['f-height-min', 'f-height-max'].some(id => val(id)) || !!$('f-foot').value,
     financial: ['f-price', 'f-fee', 'f-wage'].some(id => val(id)),
+    training: state.mode === 'staff' && !!$('f-tr-cat').value && +$('f-tr-min').value > 0,
     origin: !!(val('f-nat') || $('f-eu').checked || val('f-div')),
-    availability: +$('f-interest').value > 0 || !!$('f-tstatus').value || !!$('f-contract').value || $('f-myclub').checked || $('f-shortlist').checked,
+    availability: +$('f-interest').value > 0 || !!$('f-tstatus').value || !!$('f-contract').value || $('f-myclub').checked || $('f-shortlist').checked || !!$('f-note').value,
   };
   document.querySelectorAll('.fsection[data-sec]').forEach(sec => {
     const k = sec.dataset.sec;
@@ -2606,9 +2998,15 @@ function buildChips() {
 
   if (v('f-name')) add(`${t('chipSearch')}: "${v('f-name')}"`, clearInput('f-name'));
   if (state.clubFilter) add(`${t('c_club')}: ${state.clubFilter}`, () => { state.clubFilter = ''; });
+  if (state.clubSet.length) add(`${t('clubsLabel')}: ${state.clubSet.join(', ')}`, () => { state.clubSet = []; });
   if (activePos.size) add(`${t('position')}: ${[...activePos].join(', ')}`,
     () => { activePos.clear(); document.querySelectorAll('.pos-node').forEach(n => n.classList.remove('on')); });
   if (state.mode === 'staff' && $('f-staffrole').value) add($('f-staffrole').value, () => { $('f-staffrole').value = ''; });
+  if (state.mode === 'staff' && $('f-tr-cat').value && +$('f-tr-min').value > 0) {
+    const tm = +$('f-tr-min').value;
+    add(`${t('trSection')}: ${trainingCatLabel($('f-tr-cat').value)} ≥ ${(tm / 2).toFixed(1)}★`,
+      () => { $('f-tr-cat').value = ''; $('f-tr-min').value = '0'; });
+  }
   if ($('f-gender').value) add(t($('f-gender').value === 'm' ? 'dbMen' : 'dbWomen'), () => { $('f-gender').value = ''; });
   if ($('f-div').value.trim()) add(`${t('divLabel')}: ${$('f-div').value.trim()}`, () => { $('f-div').value = ''; });
   range('f-age-min', 'f-age-max', t('age'));
@@ -2635,15 +3033,19 @@ function buildChips() {
     for (const r of activeAdvRules()) add(advChipTxt(r), () => { state.advF = state.advF.filter(x => x !== r); saveAdv(); });
   if ($('f-myclub').checked) add(t('myclub'), uncheck('f-myclub'));
   if ($('f-shortlist').checked && state.mode !== 'shortlist') add(t('onlyshortlist'), uncheck('f-shortlist'));
+  if ($('f-note').value) add(`${t('c_note')}: ${$('f-note').selectedOptions[0].textContent}`, () => { $('f-note').value = ''; });
   return chips;
 }
 function renderChips(chips) {
   const bar = $('chipbar');
   const n = state.filtered.length.toLocaleString();
   bar.innerHTML = `<span class="chip-count"><b>${n}</b> ${t('results')}</span>` +
+    `<button class="chip-csv" title="${escHtml(t('exportViewTip'))}">${t('exportViewBtn')}</button>` +
     chips.map((c, i) => `<button class="chip" data-i="${i}" title="${t('clear')}">${escHtml(c.label)}<span class="x">${icon('x', 10)}</span></button>`).join('') +
     (chips.length > 1 ? `<button class="chip-clear">${t('clearAll')}</button>` : '');
   bar.querySelectorAll('.chip').forEach(el => el.onclick = () => { chips[+el.dataset.i].clear(); applyFilters(); });
+  const csv = bar.querySelector('.chip-csv');
+  if (csv) csv.onclick = exportView;
   const ca = bar.querySelector('.chip-clear');
   if (ca) ca.onclick = () => $('btn-clear').onclick();
 }
@@ -2654,7 +3056,7 @@ const PRESET_TEXT_IDS = ['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-m
 const PRESET_CHECK_IDS = ['f-eu', 'f-myclub', 'f-shortlist', 'f-wonderkid', 'f-new'];
 // De peilperiode hoort bewust bij de preset: "doorbraken dit seizoen" betekent niets als
 // het venster erbij wegvalt. Zie applyPreset voor het opnieuw ophalen van de groeidata.
-const PRESET_SELECT_IDS = ['f-interest', 'f-staffrole', 'f-role', 'f-contract', 'f-tstatus', 'f-foot', 'f-hist-period', 'f-gender'];
+const PRESET_SELECT_IDS = ['f-interest', 'f-staffrole', 'f-role', 'f-contract', 'f-tstatus', 'f-foot', 'f-hist-period', 'f-gender', 'f-note', 'f-tr-cat', 'f-tr-min'];
 function loadPresets() { try { return JSON.parse(localStorage.getItem('fmss27_presets') || '[]'); } catch { return []; } }
 function storePresets(list) { localStorage.setItem('fmss27_presets', JSON.stringify(list)); }
 function snapshotFilters() {
@@ -2664,12 +3066,14 @@ function snapshotFilters() {
   for (const id of PRESET_SELECT_IDS) { const v = $(id).value; if (v && v !== '0') s.select[id] = v; }
   const adv = state.advF.filter(r => r.k && (r.min || r.max));
   if (adv.length) s.adv = adv.map(r => ({ ...r }));
+  if (state.clubFilter) s.club = state.clubFilter;   // klikfilter op clubnaam hoort erbij
+  if (state.clubSet.length) s.clubs = [...state.clubSet];
   return s;
 }
 // f-hist-period heeft altijd een waarde (standaard 'y1') en telt dus niet als "actief
 // filter" — anders was de lege-preset-waarschuwing onbereikbaar en sleepte elke preset
 // stilletjes een groeiperiode mee die de gebruiker nooit aanraakte.
-const presetIsEmpty = s => !s.pos.length && !Object.keys(s.text).length && !Object.keys(s.check).length
+const presetIsEmpty = s => !s.pos.length && !s.club && !(s.clubs || []).length && !Object.keys(s.text).length && !Object.keys(s.check).length
   && !Object.keys(s.select).some(k => k !== 'f-hist-period') && !(s.adv || []).length;
 function applyPreset(s) {
   $('btn-clear').onclick();                       // schone lei
@@ -2686,6 +3090,8 @@ function applyPreset(s) {
   if (oc['f-listed']) $('f-tstatus').value = 'sale';
   state.advF = (s.adv || []).map(r => ({ ...r }));
   saveAdv();
+  state.clubFilter = s.club || '';   // btn-clear heeft hem net geleegd
+  state.clubSet = Array.isArray(s.clubs) ? [...s.clubs] : [];
   const codes = new Set(s.pos || []);
   activePos.clear();
   document.querySelectorAll('.pos-node').forEach(n => {
@@ -3038,7 +3444,7 @@ function renderVisible() {
         const ls = loanStatus(p);
         const lt = ls === 'loan-out' ? ` · ${tf('loanOut', { c: p.club || '?' })}`
           : ls === 'loan-in' ? ` · ${tf('loanIn', { c: p.ownerClub || '?' })}` : '';
-        return `<td class="pname ${ls} ${stick}" data-tip="${escHtml(t('copyNameTip') + lt)}">${v ? escHtml(v) : '?'}</td>`;
+        return `<td class="pname ${ls} ${stick}" data-tip="${escHtml(t('copyNameTip') + lt)}">${noteDot(p)}${v ? escHtml(v) : '?'}</td>`;
       }
       if (c.dimNull && !v) return `<td class="dim">–</td>`;
       if (c.fmt) v = c.fmt(v);
@@ -3057,7 +3463,7 @@ function renderVisible() {
       // zo'n klik opent dus geen profiel.
       const cf = e.target.closest('[data-club],[data-nat],[data-pos]');
       if (cf) {
-        if (cf.dataset.club != null) filterByClub(cf.dataset.club);
+        if (cf.dataset.club != null) filterByClub(cf.dataset.club, e.shiftKey);
         else if (cf.dataset.nat != null) filterByNat(cf.dataset.nat);
         else filterByPos(cf.dataset.pos);
         e.stopPropagation();
@@ -3106,6 +3512,174 @@ function fallbackCopy(text, ok) {
   } catch { showToast('!'); }
 }
 
+// ---------- notities & tags: opslag, cel, profiel-editor, JSON-bestand ----------
+// Notities staan in localStorage (fmss27_notes) en niet op het spelerobject: de dump-vorm
+// blijft schoon en een nieuwe scan laat ze staan (sleutel = FM-uid, dezelfde id die de
+// geschiedenis gebruikt). n/c bewaren naam+club, zodat een notitie leesbaar blijft als de
+// speler intussen uit de gescande database verdwijnt.
+function noteOf(p) {
+  return (p && state.notes[p.id]) || {};
+}
+// Zoekt in spelers én staf op uid (voor klikbare namen buiten de tabel).
+function findAny(id) {
+  return state.players.find(p => p.id === id) || state.staff.find(p => p.id === id) || null;
+}
+// Laatst bekeken profielen: kleine strip boven in het profiel, zodat je snel terug kunt.
+function pushRecent(id) {
+  const r = state.recent.filter(x => x !== id);
+  r.unshift(id);
+  state.recent = r.slice(0, 8);
+  try { localStorage.setItem('fmss27_recent', JSON.stringify(state.recent)); } catch { }
+}
+function recentStripHtml(p) {
+  const ids = state.recent.filter(id => id !== p.id).slice(0, 6);
+  const pills = ids.map(id => {
+    const q = findAny(id);
+    return q ? `<span class="rct" data-pid="${id}">${escHtml(q.name)}</span>` : '';
+  }).join('');
+  return pills ? `<div class="recent-strip"><span class="rct-l">${escHtml(t('recentTitle'))}</span>${pills}</div>` : '';
+}
+function noteHas(p) {
+  const n = noteOf(p);
+  return !!(n.t || (n.tags || []).length);
+}
+// Stip in de naamkolom, gekleurd door de eerste tag: in één oogopslag zien wat je al vond.
+function noteDot(p) {
+  if (!noteHas(p)) return '';
+  const tag = (noteOf(p).tags || [])[0];
+  return `<span class="note-mark${tag ? ' nm-' + tag : ''}"></span>`;
+}
+// Notitiekolom (standaard verborgen, via rechtsklik op de kop aan te zetten): tags + tekst.
+function noteCell(p) {
+  const n = noteOf(p);
+  if (!noteHas(p)) return '<span class="dim">–</span>';
+  const tags = (n.tags || []).map(x => `<span class="ntag on">${escHtml(noteTagLabel(x))}</span>`).join('');
+  const txt = n.t ? `<span class="note-txt" title="${escHtml(n.t)}">${escHtml(n.t)}</span>` : '';
+  return `<div class="notecell">${tags}${txt}</div>`;
+}
+function persistNotes() {
+  try { localStorage.setItem('fmss27_notes', JSON.stringify(state.notes)); }
+  catch { showToast(t('noteFull')); }   // opslag vol: de notitie blijft in het geheugen staan
+}
+function noteMetaText(p) {
+  const n = noteOf(p);
+  return n.at ? tf('noteSaved', { d: fmtDate(n.at) }) : t('noteEmpty');
+}
+// Eén record bijwerken; een lege notitie zonder tags verdwijnt (geen lege sleutels bewaren).
+function setNoteRecord(p, txt, tags) {
+  const rec = { t: String(txt || '').slice(0, 4000), tags: NOTE_TAGS.filter(x => tags.includes(x)) };
+  if (!rec.t && !rec.tags.length) delete state.notes[p.id];
+  else {
+    rec.at = new Date().toISOString();
+    rec.n = p.name || (state.notes[p.id] || {}).n || '';
+    rec.c = p.club || (state.notes[p.id] || {}).c || '';
+    state.notes[p.id] = rec;
+  }
+  persistNotes();
+}
+// Bewaren tijdens het typen (debounce) zodat een selectiewissel niets verliest; flushNote()
+// schrijft een openstaande tekst weg vóór het paneel opnieuw wordt opgebouwd. De textarea
+// wordt meegegeven, niet opnieuw opgezocht: bij een snelle selectiewissel hoort #note-text
+// dan al bij de volgende speler.
+let noteTimer = null, notePending = null;
+function flushNote() {
+  if (!notePending) return;
+  const { p, ta } = notePending;
+  notePending = null;
+  clearTimeout(noteTimer);
+  saveNoteInput(p, ta);
+}
+function saveNoteInput(p, ta) {
+  const cur = state.notes[p.id] || {};
+  setNoteRecord(p, ta ? ta.value : cur.t, cur.tags || []);
+  const meta = $('note-meta');
+  if (meta && state.selected === p) meta.textContent = noteMetaText(p);
+  if ($('f-note').value) applyFilters();   // actief notitiefilter: resultaten bijwerken
+  else renderVisible();                    // anders alleen de stip in de lijst
+}
+
+function noteBoxHtml(p) {
+  const n = noteOf(p);
+  const tags = n.tags || [];
+  const pills = NOTE_TAGS.map(x =>
+    `<span class="ntag${tags.includes(x) ? ' on' : ''}" data-tag="${x}">${escHtml(noteTagLabel(x))}</span>`).join('');
+  return `<div class="note-box">
+    <div class="nb-head">${escHtml(t('c_note'))}</div>
+    <textarea id="note-text" rows="2" placeholder="${escHtml(t('notePh'))}">${escHtml(n.t || '')}</textarea>
+    <div class="note-tags">${pills}</div>
+    <div class="note-meta" id="note-meta">${escHtml(noteMetaText(p))}</div>
+  </div>`;
+}
+function bindNoteBox(p) {
+  const ta = $('note-text');
+  if (ta) {
+    ta.oninput = () => {
+      notePending = { p, ta };
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(flushNote, 400);
+    };
+    ta.onblur = () => { notePending = { p, ta }; flushNote(); };
+  }
+  document.querySelectorAll('#detail-body .note-tags .ntag').forEach(el => {
+    el.onclick = () => toggleNoteTag(p, el.dataset.tag);
+  });
+}
+function toggleNoteTag(p, tag) {
+  flushNote();   // openstaande tekst eerst vastleggen, anders overschrijft de tag hem
+  const tags = new Set(noteOf(p).tags || []);
+  if (tags.has(tag)) tags.delete(tag); else tags.add(tag);
+  setNoteRecord(p, noteOf(p).t || '', [...tags]);
+  const now = noteOf(p).tags || [];
+  document.querySelectorAll('#detail-body .note-tags .ntag').forEach(el =>
+    el.classList.toggle('on', now.includes(el.dataset.tag)));
+  const meta = $('note-meta');
+  if (meta) meta.textContent = noteMetaText(p);
+  if ($('f-note').value) applyFilters();
+  else renderVisible();
+}
+
+// Notities als JSON-bestand: het enige hier dat niet uit een dump valt te herstellen, en
+// localStorage verdwijnt mee met een browserprofiel. Zelfde downloadpatroon als de CSV.
+function exportNotes() {
+  const n = Object.keys(state.notes).length;
+  if (!n) { showToast(t('noteNoNotes')); return; }
+  const blob = new Blob([JSON.stringify({ v: 1, at: new Date().toISOString(), notes: state.notes })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fmsuperscout-notes.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  showToast(n + ' → JSON', 'check');
+}
+function importNotes() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const notes = (data && data.notes) || data || {};
+      let n = 0;
+      for (const [id, rec] of Object.entries(notes)) {
+        if (!rec || typeof rec !== 'object') continue;
+        const cur = state.notes[id];
+        if (cur && cur.at && rec.at && cur.at > rec.at) continue;   // nieuwste notitie wint
+        state.notes[id] = {
+          t: String(rec.t || '').slice(0, 4000),
+          tags: (rec.tags || []).filter(x => NOTE_TAGS.includes(x)),
+          at: rec.at || new Date().toISOString(), n: rec.n || '', c: rec.c || '',
+        };
+        n++;
+      }
+      persistNotes();
+      applyFilters();
+      if (state.selected) showDetail(state.selected);
+      showToast(tf('noteImported', { n }), 'check');
+    } catch { showToast(t('noteImportErr')); }
+  };
+  inp.click();
+}
+
 // ---------- shortlist ----------
 function toggleShortlist(id) {
   if (state.shortlist.has(id)) state.shortlist.delete(id); else state.shortlist.add(id);
@@ -3138,13 +3712,14 @@ function exportShortlist() {
   if (!all.length) { showToast(t('slEmpty')); return; }
   const withCapa = !state.hideCapa;   // vraagprijs valt ook onder de verborgen-stats-toggle
   const cols = ['Name', 'Position', 'Age', 'Club', 'Nationality',
-    ...(withCapa ? ['CA', 'PA'] : []), 'Value(GBP)', ...(withCapa ? ['AskingPrice(GBP)'] : []), 'Wage(GBP)', 'Contract', 'Interest'];
+    ...(withCapa ? ['CA', 'PA'] : []), 'Value(GBP)', ...(withCapa ? ['AskingPrice(GBP)'] : []), 'Wage(GBP)', 'Contract', 'Interest', 'Tags', 'Note'];
   const esc = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
   const lines = [cols.join(',')];
   for (const p of all) {
     const i = interestEstimate(p);
     lines.push([p.name, p.pos || jobLabel(p), getAge(p), p.club || '', natsLabel(p),
-      ...(withCapa ? [p.ca, p.pa] : []), estValue(p).v ?? '', ...(withCapa ? [feeEstimate(p).v ?? ''] : []), p.wage ?? '', p.expires || '', i ? i.label : ''].map(esc).join(','));
+      ...(withCapa ? [p.ca, p.pa] : []), estValue(p).v ?? '', ...(withCapa ? [feeEstimate(p).v ?? ''] : []), p.wage ?? '', p.expires || '', i ? i.label : '',
+      (noteOf(p).tags || []).map(noteTagLabel).join('; '), noteOf(p).t || ''].map(esc).join(','));
   }
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
@@ -3154,6 +3729,79 @@ function exportShortlist() {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   showToast(all.length + ' → CSV', 'check');
   coffeeGlow();
+}
+// ---------- export van de huidige weergave + back-up van shortlist/presets ----------
+// De shortlist-CSV exporteert de shortlist; deze exporteert wat er nú op het scherm staat,
+// met precies de zichtbare kolommen (dus ook CA/PA/waarde als die aan staan).
+function downloadCsv(lines, filename) {
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const VIEW_CSV_MAX = 50000;   // 181k rijen × 20 kolommen is een 40 MB-bestand; dat wil niemand
+function exportView() {
+  const rows = state.filtered;
+  if (!rows.length) { showToast(t('viewEmpty')); return; }
+  const slice = rows.slice(0, VIEW_CSV_MAX);
+  const cols = activeCols().filter(c => !c.star);
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [cols.map(c => esc(colLabel(c))).join(',')];
+  for (const p of slice) {
+    lines.push(cols.map(c => {
+      // Kolommen met eigen HTML-render: de platte onderliggende waarde exporteren.
+      if (c.name) return esc(p.name || '');
+      if (c.key === 'pos') return esc(p.pos || '');
+      if (c.key === 'club') return esc(p.club || '');
+      if (c.key === 'nat') return esc(natsLabel(p));
+      if (c.key === 'job') return esc(jobLabel(p));
+      if (c.key === 'note') return esc(noteOf(p).t || '');
+      if (c.key === 'eu') return esc(isEu(p) ? 'EU' : '');
+      const v = c.get(p);
+      return esc(v == null ? '' : v);
+    }).join(','));
+  }
+  const stamp = state.meta.gameDate || new Date().toISOString().slice(0, 10);
+  downloadCsv(lines, `fmsuperscout-${state.mode}-${stamp}.csv`);
+  showToast(`${slice.length}${rows.length > VIEW_CSV_MAX ? ' / ' + rows.length : ''} → CSV`, 'check');
+}
+// Shortlist + presets als JSON: beide leven in localStorage en verdwijnen mee met een
+// browserprofiel. Notities hebben hun eigen export (zie exportNotes).
+function exportBackup() {
+  const data = { v: 1, at: new Date().toISOString(), shortlist: [...state.shortlist], presets: loadPresets() };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fmsuperscout-backup.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  showToast(`${data.shortlist.length} + ${data.presets.length} → JSON`, 'check');
+}
+function importBackup() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const ids = (data.shortlist || []).filter(x => typeof x === 'number' || /^\d+$/.test(x)).map(Number);
+      ids.forEach(id => state.shortlist.add(id));
+      localStorage.setItem('fmss27_shortlist', JSON.stringify([...state.shortlist]));
+      const mine = loadPresets();
+      let added = 0;
+      for (const pr of data.presets || []) {
+        if (!pr || !pr.name || !pr.state) continue;
+        const i = mine.findIndex(x => x.name === pr.name);
+        if (i >= 0) mine[i] = pr; else { mine.push(pr); added++; }
+      }
+      storePresets(mine);
+      renderPresets();
+      shortlistChanged();
+      showToast(tf('backupImported', { n: ids.length, m: (data.presets || []).length }), 'check');
+    } catch { showToast(t('noteImportErr')); }
+  };
+  inp.click();
 }
 // FM27-shortlists bevatten alleen spelers; staf op de shortlist valt weg.
 async function exportShortlistFm() {
@@ -3262,7 +3910,9 @@ function closeDetail() {
   state.selected = null; renderVisible();
 }
 function showDetail(p) {
+  flushNote();   // openstaande notitietekst eerst wegschrijven: het paneel wordt herbouwd
   state.selected = p;
+  pushRecent(p.id);
   renderVisible();
   const pop = profMode() === 'popup';
   $('detail').classList.toggle('popup', pop);
@@ -3282,6 +3932,7 @@ function showDetail(p) {
     <button class="copybtn" title="${t('copyBtnTip')}">${icon('clipboard', 13)}</button>
     <button class="cmpbtn ${inCmp ? 'on' : ''}" title="${t('addCompare')}">${icon('compare', 13)}</button>${isPlayer && p.attrs ? `<button class="cardbtn" title="${t('cardBtnTip')}">${icon('card', 13)}</button>` : ''}</h2>
   <div class="sub">${getAge(p)} · ${escHtml(natsLabel(p))}${isEu(p) ? ' · <span class="eu-yes">EU</span>' : ''} · ${clubLabel(p)}${p.div ? ` · <span class="dim">${escHtml(p.div)}</span>` : ''}</div>
+  ${recentStripHtml(p)}
   ${gauge}
   <div class="kv">
     ${isPlayer ? `<div><b>${t('c_pos')}</b> ${escHtml(p.pos || '–')}</div><div><b>${t('foot')}</b> ${escHtml(footLabel(p))}</div>` : `<div><b>${t('c_role')}</b> ${escHtml(jobLabel(p))}</div>`}
@@ -3305,6 +3956,8 @@ function showDetail(p) {
   if (isAttainable(p)) flags.push(`<span class="pill good" data-help="attainHint">${t('attainable')}</span>`);
   if (flags.length) html += '<div>' + flags.join('') + '</div>';
 
+  html += noteBoxHtml(p);   // eigen notitie + tags (ook voor staf)
+
   if (isPlayer) {
     const i = interestEstimate(p);
     if (i) html += `<div class="interest-box" data-help="interestHint"><b>${t('interestTitle')}:</b> <span class="int ${i.cls}">${i.label}</span> <span class="dim">(${i.score}/100)</span> <span class="col-help">?</span>${i.note ? `<div class="int-note">${t(i.note === 'minor' ? 'minorNote' : 'minorIntlNote')}</div>` : ''}</div>`;
@@ -3327,10 +3980,27 @@ function showDetail(p) {
   }
 
   if (isPlayer && p.attrs) {
+    // Vergelijkbare spelers pas berekenen op klik: 181k records scannen kost tijd en de
+    // meeste profielbezoeken hebben die lijst niet nodig.
+    html += `<div class="sim-box"><div class="rb-head">${t('simTitle')}
+      <button class="sim-go" id="sim-btn">${t('simFind')}</button></div>
+      <div id="sim-list" class="sim-list hidden"></div></div>`;
+  }
+
+  if (isPlayer && p.attrs) {
     // Potentie leunt op PA (verborgen stat): toggle alleen tonen als verborgen stats aan staan.
     const canPot = !state.hideCapa && p.pa > p.ca;
+    // Meta-highlight: markeer de attributen uit de weging van de hoofdpositie.
+    const hlW = metaWeightsForMainPos(p);
+    const mainPos = mainPositionOf(p);
+    const hlOn = state.highlightMeta && !!hlW;
+    const hl = k => hlOn && hlW[k] > 0;
+    const toggles = [];
     if (!state.hideCapa)
-      html += `<label class="potswitch${canPot ? '' : ' off'}"><input type="checkbox" id="pot-toggle" ${state.showPot ? 'checked' : ''} ${canPot ? '' : 'disabled'}> ${t('showPot')}${state.showPot ? ` <span class="dim">(${t('potNote')})</span>` : ''}</label>`;
+      toggles.push(`<label class="potswitch${canPot ? '' : ' off'}"><input type="checkbox" id="pot-toggle" ${state.showPot ? 'checked' : ''} ${canPot ? '' : 'disabled'}> ${t('showPot')}${state.showPot ? ` <span class="dim">(${t('potNote')})</span>` : ''}</label>`);
+    if (hlW)
+      toggles.push(`<label class="potswitch" data-tip="${escHtml(tf('highlightMetaHint', { pos: mainPos || '–' }))}"><input type="checkbox" id="meta-hl-toggle" ${state.highlightMeta ? 'checked' : ''}> ${t('highlightMeta')}${mainPos ? ` <span class="dim">(${escHtml(mainPos)})</span>` : ''}</label>`);
+    if (toggles.length) html += `<div class="attr-toggles">${toggles.join('')}</div>`;
     const isGk = (p.posArr || []).includes('GK');
     const groups = isGk ? ATTR_GROUPS_GK : ATTR_GROUPS_OUTFIELD;
     const proj = (!state.hideCapa && state.showPot) ? projectAttrs(p) : null;
@@ -3341,22 +4011,24 @@ function showDetail(p) {
         const raw = p.attrs[k];
         const shown = proj ? (proj[k] ?? raw) : raw;
         const grew = state.showPot && shown > raw;
-        return `<div class="attr-row ${idx % 2 ? 'odd' : ''}"><span>${attrName(k)}</span><span class="v ${attrClass(shown)}${grew ? ' grew' : ''}" data-attr="${k}">${shown}</span></div>`;
+        return `<div class="attr-row${hl(k) ? ' meta-hl' : ''}${idx % 2 ? ' odd' : ''}"><span>${attrName(k)}</span><span class="v ${attrClass(shown)}${grew ? ' grew' : ''}" data-attr="${k}">${shown}</span></div>`;
       }).join('') + '</div>';
     }
     // Persoonlijkheid (verborgen kenmerken) — net als een normale eigenschappengroep.
+    // Professionaliteit en Druk komen ook in de meta-weging voor, dus ze lichten mee.
+    const persMetaKey = { professionalism: 'Professionalism', pressure: 'Pressure' };
     const pd = [['ambition', p.ambition], ['professionalism', p.professionalism], ['loyalty', p.loyalty],
       ['pressure', p.pressure], ['temperament', p.temperament], ['sportsmanship', p.sportsmanship],
       ['adaptability', p.adaptability], ['controversy', p.controversy]].filter(x => x[1] > 0);
     const persHtml = pd.length ? `<div class="attr-col"><h3>${t('personaTitle')}</h3>` + pd.map(([k, v], idx) =>
-      `<div class="attr-row ${idx % 2 ? 'odd' : ''}"><span>${t(k)}</span><span class="v ${attrClass(v)}">${v}</span></div>`).join('') + '</div>' : '';
+      `<div class="attr-row${hl(persMetaKey[k] || k) ? ' meta-hl' : ''}${idx % 2 ? ' odd' : ''}"><span>${t(k)}</span><span class="v ${attrClass(v)}">${v}</span></div>`).join('') + '</div>' : '';
     // Overige verborgen kenmerken. Bij InjuryProneness/Dirtiness is HOOG slecht → kleur omkeren.
     const hd = [['Consistency', true], ['ImportantMatches', true], ['Versatility', true],
       ['InjuryProneness', false], ['Dirtiness', false]]
       .map(([k, good]) => [k, p.attrs ? p.attrs[k] : 0, good]).filter(x => x[1] > 0);
     const hidHtml = hd.length ? `<div class="attr-col"><h3>${t('hiddenTitle')}</h3>` + hd.map(([k, v, good], idx) => {
       const cls = good ? attrClass(v) : attrClass(21 - v);   // "slecht-hoog": omgekeerde kleur
-      return `<div class="attr-row ${idx % 2 ? 'odd' : ''}"><span>${t('a_' + k)}</span><span class="v ${cls}" data-attr="${k}"${good ? '' : ' data-inv="1"'}>${v}</span></div>`;
+      return `<div class="attr-row${hl(k) ? ' meta-hl' : ''}${idx % 2 ? ' odd' : ''}"><span>${t('a_' + k)}</span><span class="v ${cls}" data-attr="${k}"${good ? '' : ' data-inv="1"'}>${v}</span></div>`;
     }).join('') + '</div>' : '';
     // Grid: links Technisch/Keepen + Standaardsituaties (Mentaal loopt ernaast over 2 rijen),
     // onderste rij links Fysiek + Verborgen kenmerken, rechts Persoonlijkheid.
@@ -3369,11 +4041,87 @@ function showDetail(p) {
       <div style="grid-area:pers">${state.hideCapa ? '' : persHtml}</div>
     </div>`;
   } else if (p.staffAttrs) {
-    html += `<div class="attr-cols"><div class="attr-col"><h3>${t('staffAttrs')}</h3>` +
-      Object.entries(p.staffAttrs).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v], idx) =>
-        `<div class="attr-row ${idx % 2 ? 'odd' : ''}"><span>${escHtml(staffAttrName(k))}</span><span class="v ${attrClass(v)}">${v}</span></div>`).join('') + '</div></div>';
+    // Trainingssterren per FM27-categorie (berekend uit de attributen) + simulatie-opties
+    // voor dubbele rol en werkdruk, zodat je de effectieve score direct ziet meebewegen.
+    const trOpts = trainingOpts();
+    const trRatings = trainingRatings(p, trOpts);
+    const trRows = TRAINING_CATEGORIES.filter(c => trRatings[c.id]);
+    if (trRows.length) {
+      const effOn = trOpts.dual || trOpts.timePct < 100;
+      const stateNote = effOn
+        ? ` <span class="dim">(${[trOpts.dual ? t('trDualRole') : '', trOpts.timePct < 100 ? `${t('trWorkload')} ${trOpts.timePct}%` : ''].filter(Boolean).join(' · ')})</span>`
+        : '';
+      html += `<div class="roles-box tr-box"><div class="rb-head">${t('trTitle')} <span class="col-help" data-help="trHint">?</span>${stateNote}</div>` +
+        trRows.map((c, idx) => {
+          const r = trRatings[c.id];
+          const tip = tf('trBreakdown', { raw: r.raw, coaching: r.coaching, ddm: r.ddm });
+          return `<div class="tr-row${idx % 2 ? ' odd' : ''}">` +
+            `<span class="rn" data-tip="${escHtml(trainingAttrTip(c))}">${escHtml(trainingCatLabel(c.id))}</span>` +
+            `<span class="v g${trainingTier(r.half)}" data-tip="${escHtml(tip)}">${r.half > 0 ? (r.half / 2).toFixed(1) + '★' : '–'}</span>` +
+            `<span class="tr-raw dim" data-tip="${escHtml(tip)}">${r.raw}</span>` +
+            (effOn ? `<span class="tr-eff dim" data-tip="${escHtml(tf('trEffective', { eff: r.effective, time: trOpts.timePct }))}">→ ${r.effective}</span>` : '') +
+            `</div>`;
+        }).join('') +
+        `<div class="tr-ctl">` +
+        `<label><input type="checkbox" id="tr-dual-p" ${trOpts.dual ? 'checked' : ''}> ${t('trDualRole')}</label>` +
+        `<label>${t('trWorkload')} <input type="number" id="tr-time-p" min="0" max="100" step="5" value="${trOpts.timePct}"></label>` +
+        `</div></div>`;
+    }
+    const entries = Object.entries(p.staffAttrs).filter(([, v]) => v > 0);
+    const valByKey = new Map(entries);
+    const used = new Set();
+    const col = (titleKey, keys) => {
+      const rows = keys.filter(k => valByKey.has(k))
+        .sort((a, b) => staffAttrName(a).localeCompare(staffAttrName(b), state.lang));
+      if (!rows.length) return '';
+      return `<div class="attr-col"><h3>${t(titleKey)}</h3>` + rows.map((k, idx) => {
+        used.add(k);
+        const v = valByKey.get(k);
+        return `<div class="attr-row${idx % 2 ? ' odd' : ''}"><span>${escHtml(staffAttrName(k))}</span><span class="v ${attrClass(v)}">${v}</span></div>`;
+      }).join('') + '</div>';
+    };
+    const left = col(STAFF_ATTR_GROUPS[0][0], STAFF_ATTR_GROUPS[0][1]);
+    let right = STAFF_ATTR_GROUPS.slice(1).map(g => col(g[0], g[1])).join('');
+    const rest = entries.map(([k]) => k).filter(k => !used.has(k));
+    if (rest.length) right += col('staffAttrs', rest);
+    if (left || right) html += `<div class="attr-cols"><div>${left}</div><div>${right}</div></div>`;
   }
   $('detail-body').innerHTML = html;
+  bindNoteBox(p);
+  // Profiel-schakelaars voor dubbele rol/werkdruk: gespiegeld met de zijbalk (bron van
+  // waarheid) zodat tabel, filter en profiel dezelfde waarden gebruiken.
+  const trDualP = $('tr-dual-p'), trTimeP = $('tr-time-p');
+  if (trDualP) trDualP.onchange = () => {
+    $('f-tr-dual').checked = trDualP.checked;
+    saveTrainingOpts(); applyFilters(); showDetail(p);
+  };
+  if (trTimeP) trTimeP.onchange = () => {
+    const n = Number(trTimeP.value);
+    const v = trTimeP.value !== '' && Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 100;
+    $('f-tr-time').value = String(v);
+    saveTrainingOpts(); applyFilters(); showDetail(p);
+  };
+  const simBtn = $('sim-btn');
+  if (simBtn) simBtn.onclick = () => {
+    simBtn.disabled = true; simBtn.textContent = t('simBusy');
+    // Eén frame laten schilderen voordat we 181k spelers doorlopen.
+    setTimeout(() => {
+      const list = similarPlayers(p, 8);
+      const box = $('sim-list');
+      if (!box) return;
+      box.classList.remove('hidden');
+      box.innerHTML = similarHtml(list);
+      box.querySelectorAll('.sim-row[data-pid]').forEach(el => el.onclick = () => {
+        const q = findAny(+el.dataset.pid);
+        if (q) showDetail(q);
+      });
+      simBtn.remove();
+    }, 30);
+  };
+  document.querySelectorAll('#detail-body .rct[data-pid]').forEach(el => el.onclick = () => {
+    const q = findAny(+el.dataset.pid);
+    if (q) showDetail(q);
+  });
   document.querySelector('.detail-star').onclick = () => toggleShortlist(p.id);
   document.querySelector('.copybtn').onclick = () => copyName(p.name);
   const cmp = document.querySelector('.cmpbtn');
@@ -3382,6 +4130,12 @@ function showDetail(p) {
   if (cb) cb.onclick = () => downloadPlayerCard(p);
   const pt = $('pot-toggle');
   if (pt) pt.onchange = () => { state.showPot = pt.checked; showDetail(p); };
+  const hm = $('meta-hl-toggle');
+  if (hm) hm.onchange = () => {
+    state.highlightMeta = hm.checked;
+    localStorage.setItem('fmss27_highlightmeta', state.highlightMeta ? '1' : '0');
+    showDetail(p);
+  };
   if (isPlayer) renderDevChart(p);
   if (p.id !== state._donLast) { state._donLast = p.id; bumpStat('fmss27_uses'); }   // teller voor het seizoensrapport
 }
@@ -4796,9 +5550,14 @@ function renderClubsView() {
     divClubs.forEach((c, idx) => {
       const topPlayerName = c.topPlayer ? c.topPlayer.name : '–';
       const topPlayerId = c.topPlayer ? c.topPlayer.id : null;
+      // Clubloze spelers zijn geen echte club: daar valt niets op te filteren.
+      const canFilter = c.name !== t('clubless');
+      const nameCell = canFilter
+        ? `<td class="clubs-name" data-club="${escHtml(c.name)}" data-tip="${escHtml(t('filterClubMulti'))}" style="padding: 10px 14px; font-weight: bold; color: #fff; cursor: pointer;">${escHtml(c.name)}</td>`
+        : `<td style="padding: 10px 14px; font-weight: bold; color: #fff;">${escHtml(c.name)}</td>`;
 
       html += `<tr style="border-bottom: 1px solid rgba(51,65,85,0.4); ${idx % 2 === 0 ? 'background: rgba(30,41,59,0.3);' : ''}">
-        <td style="padding: 10px 14px; font-weight: bold; color: #fff;">${escHtml(c.name)}</td>
+        ${nameCell}
         <td style="padding: 10px 14px; text-align: center; color: #cbd5e1;">${c.count}</td>
         <td style="padding: 10px 14px; text-align: center; color: #cbd5e1;">${c.avgAge ? c.avgAge.toFixed(1) : '–'}</td>
         <td style="padding: 10px 14px; text-align: center;"><b style="color: #34d399;">${c.avgMeta.toFixed(1)}</b></td>
@@ -4810,6 +5569,12 @@ function renderClubsView() {
     html += `</tbody></table></div></div>`;
   });
   box.innerHTML = html + `</div>`;
+  // Clubnaam aanklikken = die club filteren en naar Spelers springen (shift = toevoegen aan
+  // de multi-select, zodat je meerdere clubs' selecties naast elkaar kunt bekijken).
+  box.querySelectorAll('.clubs-name[data-club]').forEach(el => el.onclick = e => {
+    filterByClub(el.dataset.club, e.shiftKey);
+    setMode('players');
+  });
 }
 
 function onClubsSearchInput(input) {
@@ -4873,6 +5638,209 @@ function analyseSquad() {
 // simpele template-invuller {key}
 function tf(key, vars) { return t(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]); }
 
+// ---------- contracten & salaris (Analyse-tab) ----------
+// Zelfde squad als analyseSquad, maar met de vraag "wie raak ik kwijt en wat kost dat".
+// Maanden tot einde contract via monthsUntil; zonder expires valt een speler in de
+// onbekend-teller (jeugd zonder profcontract) en niet in een bucket.
+const CONTRACT_BUCKETS = [{ id: 'm6', max: 6 }, { id: 'm12', max: 12 }, { id: 'y2', max: 24 }, { id: 'more', max: Infinity }];
+function contractPlan(squad) {
+  const buckets = CONTRACT_BUCKETS.map(b => ({ ...b, players: [], wage: 0 }));
+  let unknown = 0, totalWage = 0;
+  for (const p of squad) {
+    const w = p.wage || 0;
+    totalWage += w;
+    const m = monthsUntil(p.expires);
+    if (m == null) { unknown++; continue; }
+    const b = buckets.find(x => m <= x.max) || buckets[buckets.length - 1];
+    b.players.push(p); b.wage += w;
+  }
+  for (const b of buckets) b.players.sort((a, c) => (c.ca || 0) - (a.ca || 0));
+  const atRisk = [...buckets[0].players, ...buckets[1].players].sort((a, c) => (c.ca || 0) - (a.ca || 0));
+  return { buckets, unknown, totalWage, atRisk, freeWage: buckets[0].wage + buckets[1].wage };
+}
+function contractsHtml(squad) {
+  const plan = contractPlan(squad);
+  const card = b => {
+    const exp = b.id === 'm6' ? 'exp6' : b.id === 'm12' ? 'exp12' : '';
+    const names = b.players.slice(0, 4).map(p => `<span class="sr-p" data-pid="${p.id}">${escHtml(p.name)}</span>`).join(' · ');
+    return `<div class="cw-card">
+      <div class="cw-head"><span>${escHtml(t('cb_' + b.id))}</span><b>${b.players.length}</b></div>
+      <div class="cw-wage">${fmtWage(b.wage)}${b.wage ? ` <span class="dim">${wageSuf()}</span>` : ''}</div>
+      <div class="cw-names">${names || `<span class="dim">${t('anNone')}</span>`}</div>
+      ${exp ? `<button class="cw-filter" data-contract="${exp}">${escHtml(t('anFilterBtn'))}</button>` : ''}
+    </div>`;
+  };
+  return `<div class="an-block">
+    <div class="an-block-head"><h3>${escHtml(t('anContracts'))}</h3>
+      <span class="dim">${escHtml(tf('anWageBill', { w: fmtWage(plan.totalWage) + ' ' + wageSuf() }))}</span></div>
+    <div class="cw-grid">${plan.buckets.map(card).join('')}</div>
+    <div class="cw-foot">${escHtml(tf('anFreeWage', { w: fmtWage(plan.freeWage) + ' ' + wageSuf() }))}${plan.unknown ? ` · ${escHtml(tf('anUnknownContracts', { n: plan.unknown }))}` : ''}</div>
+  </div>`;
+}
+// ---------- sinds de vorige meting (Analyse-tab) ----------
+// Lokaal, zonder servercall: caGrowth/isNewSince lezen de al geladen delta-map.
+function scanReport() {
+  if (!histReady() || state.hideCapa) return null;
+  const my = (state.meta.myClub || '').toLowerCase();
+  const ref = histRefDate();
+  if (!my || !ref) return null;
+  const squad = state.players.filter(p => (p.club || '').toLowerCase() === my);
+  const movers = [];
+  for (const p of squad) { const g = caGrowth(p); if (g != null) movers.push({ p, g }); }
+  const up = [...movers].sort((a, b) => b.g - a.g).slice(0, 5);
+  const down = [...movers].sort((a, b) => a.g - b.g).filter(x => x.g < 0).slice(0, 5);
+  const fresh = squad.filter(isNewSince).sort((a, b) => (b.pa || 0) - (a.pa || 0)).slice(0, 5);
+  if (!up.length && !down.length && !fresh.length) return null;
+  const avgG = movers.length ? movers.reduce((s, x) => s + x.g, 0) / movers.length : 0;
+  return { ref, n: movers.length, avgG, up, down, fresh };
+}
+function scanReportHtml() {
+  const r = scanReport();
+  if (!r) return '';
+  const row = x => `<span class="sr-p" data-pid="${x.p.id}">${escHtml(x.p.name)}</span>
+    <span class="${x.g > 0 ? 'gr-up' : 'gr-down'}">${x.g > 0 ? '+' : '−'}${Math.abs(x.g)}</span>`;
+  const list = arr => arr.length ? arr.map(row).join('<br>') : `<span class="dim">${t('anNone')}</span>`;
+  const fresh = r.fresh.map(p => `<span class="sr-p" data-pid="${p.id}">${escHtml(p.name)}</span> <span class="dim">PA ${p.pa || '·'}</span>`).join('<br>')
+    || `<span class="dim">${t('anNone')}</span>`;
+  return `<div class="an-block">
+    <div class="an-block-head"><h3>${escHtml(tf('anSince', { d: fmtDate(r.ref) }))}</h3>
+      <span class="dim">${escHtml(tf('anSquadDelta', { n: r.n, g: (r.avgG >= 0 ? '+' : '−') + Math.abs(r.avgG).toFixed(1) }))}</span></div>
+    <div class="sr-grid">
+      <div class="sr-col"><h4>${t('anRisers')}</h4>${list(r.up)}</div>
+      <div class="sr-col"><h4>${t('anFallers')}</h4>${list(r.down)}</div>
+      <div class="sr-col"><h4>${t('anNewSquad')}</h4>${fresh}</div>
+    </div>
+  </div>`;
+}
+// ---------- spreiding (scatter) ----------
+// Eén canvas met twee vrij te kiezen assen. Punten komen uit de lijst zoals die nu gefilterd
+// is (gelijkmatig gesampled tot 2500), zodat het beeld meebeweegt met je filters. Hover toont
+// naam/club, klik opent het profiel.
+const SCATTER_AXES = {
+  ca: { label: () => 'CA', get: p => p.ca },
+  pa: { label: () => 'PA', get: p => p.pa },
+  age: { label: () => t('age'), get: p => getAge(p) },
+  value: { label: () => t('c_value'), get: p => estValue(p).v, fmt: v => fmtMoney(v) },
+  meta: { label: () => t('c_meta'), get: p => metaScore(p), fmt: v => v.toFixed(1) },
+  growth: { label: () => t('c_growth'), get: p => caGrowth(p), fmt: v => (v > 0 ? '+' : '') + v },
+  interest: { label: () => t('c_interest'), get: p => (interestEstimate(p) || {}).score },
+};
+const SCATTER_GROUPS = [
+  { id: 'GK', pos: ['GK'], color: '#f0cf6a' },
+  { id: 'DEF', pos: ['DC', 'DL', 'DR', 'WBL', 'WBR'], color: '#5a9fe8' },
+  { id: 'MID', pos: ['DM', 'MC', 'ML', 'MR'], color: '#34d399' },
+  { id: 'ATT', pos: ['AMC', 'AML', 'AMR', 'ST'], color: '#e08a8a' },
+];
+const scatterAxis = { x: 'age', y: 'ca' };
+let scatterHit = [];
+function scatterGroup(p) {
+  const arr = p.posArr || [];
+  return SCATTER_GROUPS.find(g => arr.some(x => g.pos.includes(x))) || SCATTER_GROUPS[1];
+}
+function scatterHtml() {
+  const opts = sel => Object.entries(SCATTER_AXES).map(([k, v]) =>
+    `<option value="${k}"${k === sel ? ' selected' : ''}>${escHtml(v.label())}</option>`).join('');
+  return `<div class="an-block scatter-block">
+    <div class="an-block-head"><h3>${escHtml(t('scatterTitle'))}</h3>
+      <span class="sc-axes">X <select id="sc-x">${opts(scatterAxis.x)}</select>
+        Y <select id="sc-y">${opts(scatterAxis.y)}</select></span></div>
+    <canvas id="sc-canvas" class="sc-canvas" height="320"></canvas>
+    <div class="sc-legend">${SCATTER_GROUPS.map(g =>
+      `<span class="sc-lg"><i style="background:${g.color}"></i>${escHtml(t('sg_' + g.id))}</span>`).join('')}</div>
+  </div>`;
+}
+function drawScatter() {
+  const cv = $('sc-canvas');
+  if (!cv) return;
+  const ax = SCATTER_AXES[scatterAxis.x], ay = SCATTER_AXES[scatterAxis.y];
+  const src = state.filtered.length ? state.filtered : state.players;
+  const step = Math.max(1, Math.ceil(src.length / 2500));
+  const vals = [];
+  for (let i = 0; i < src.length; i += step) {
+    const p = src[i];
+    if (!p || !p.name) continue;
+    const x = ax.get(p), y = ay.get(p);
+    if (x == null || y == null || !isFinite(x) || !isFinite(y)) continue;
+    if (!x && scatterAxis.x === 'value') continue;   // 0 = geen waarde bekend
+    if (!y && scatterAxis.y === 'value') continue;
+    vals.push({ p, x, y });
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 820, h = 320;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const padL = 46, padB = 22, padT = 12, padR = 12;
+  scatterHit = [];
+  if (!vals.length) {
+    ctx.fillStyle = '#7d8b9c'; ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText(t('scatterEmpty'), padL, 44);
+    return;
+  }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const v of vals) {
+    if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x;
+    if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y;
+  }
+  if (x1 === x0) { x0 -= 1; x1 += 1; }
+  if (y1 === y0) { y0 -= 1; y1 += 1; }
+  const sx = v => padL + (v - x0) / (x1 - x0) * (w - padL - padR);
+  const sy = v => h - padB - (v - y0) / (y1 - y0) * (h - padT - padB);
+  ctx.strokeStyle = '#2a3441'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB); ctx.stroke();
+  ctx.fillStyle = '#7d8b9c'; ctx.font = '11px system-ui, sans-serif';
+  const num = v => Math.abs(v) >= 1e6 ? fmtMoney(v) : String(Math.round(v * 10) / 10);
+  ctx.fillText(num(x0), padL, h - 6);
+  ctx.textAlign = 'right'; ctx.fillText(num(x1), w - padR, h - 6);
+  ctx.textAlign = 'left';
+  ctx.fillText(num(y1), 6, padT + 8);
+  ctx.fillText(num(y0), 6, h - padB);
+  ctx.textAlign = 'center'; ctx.fillText(ax.label(), (padL + w - padR) / 2, h - 4); ctx.textAlign = 'left';
+  for (const v of vals) {
+    const sxp = sx(v.x), syp = sy(v.y);
+    ctx.fillStyle = scatterGroup(v.p).color;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath(); ctx.arc(sxp, syp, 2.4, 0, 6.2832); ctx.fill();
+    scatterHit.push({ p: v.p, sx: sxp, sy: syp });
+  }
+  ctx.globalAlpha = 1;
+}
+function bindScatter() {
+  const cv = $('sc-canvas');
+  if (!cv) return;
+  drawScatter();
+  const tip = document.createElement('div');
+  tip.className = 'sc-tip hidden';
+  cv.parentElement.appendChild(tip);
+  const nearest = ev => {
+    const r = cv.getBoundingClientRect();
+    const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    let best = null, bd = 120;   // ~11 px
+    for (const h of scatterHit) {
+      const d = (h.sx - mx) ** 2 + (h.sy - my) ** 2;
+      if (d < bd) { bd = d; best = h; }
+    }
+    return best;
+  };
+  const axisVal = (a, p) => { const v = a.get(p); return escHtml(String(v == null ? '–' : (a.fmt ? a.fmt(v) : v))); };
+  cv.onmousemove = ev => {
+    const hit = nearest(ev);
+    if (!hit) { tip.classList.add('hidden'); cv.style.cursor = 'default'; return; }
+    const ax = SCATTER_AXES[scatterAxis.x], ay = SCATTER_AXES[scatterAxis.y];
+    tip.innerHTML = `<b>${escHtml(hit.p.name)}</b><br>${escHtml(hit.p.club || t('clubless'))} · ${getAge(hit.p) || '?'}<br>` +
+      `${escHtml(ax.label())}: ${axisVal(ax, hit.p)} · ${escHtml(ay.label())}: ${axisVal(ay, hit.p)}`;
+    const r = cv.getBoundingClientRect();
+    tip.style.left = Math.min(hit.sx + 12, Math.max(4, r.width - 180)) + 'px';
+    tip.style.top = Math.max(4, hit.sy - 12) + 'px';
+    tip.classList.remove('hidden');
+    cv.style.cursor = 'pointer';
+  };
+  cv.onmouseleave = () => { tip.classList.add('hidden'); cv.style.cursor = 'default'; };
+  cv.onclick = ev => { const hit = nearest(ev); if (hit) showDetail(hit.p); };
+  $('sc-x').onchange = () => { scatterAxis.x = $('sc-x').value; drawScatter(); };
+  $('sc-y').onchange = () => { scatterAxis.y = $('sc-y').value; drawScatter(); };
+}
 function renderAnalysis() {
   const box = $('analysis');
   const data = analyseSquad();
@@ -4917,11 +5885,27 @@ function renderAnalysis() {
     </div>`;
   }).join('');
 
-  box.innerHTML = `<div class="an-head"><h2>${t('anTitle')}</h2></div>${summary}<div class="an-grid">${cards}</div>`;
+  box.innerHTML = `<div class="an-head"><h2>${t('anTitle')}</h2></div>${summary}` +
+    contractsHtml(squad) + scanReportHtml() + scatterHtml() +
+    `<div class="an-grid">${cards}</div>`;
   box.querySelectorAll('.an-scout').forEach(b => b.onclick = () => {
     const grp = groups.find(x => x.g.id === b.dataset.grp);
     if (grp && grp.scout) scoutFor(grp.scout);
   });
+  // Contractkaart → dezelfde filter als handmatig: mijn club + contractgrens.
+  box.querySelectorAll('.cw-filter').forEach(b => b.onclick = () => {
+    $('btn-clear').onclick();
+    $('f-myclub').checked = true;
+    renderMyTeamChips();
+    $('f-contract').value = b.dataset.contract;
+    setMode('players');
+  });
+  // Namen in de contract-/ontwikkelingsblokken openen gewoon het profiel.
+  box.querySelectorAll('.sr-p[data-pid]').forEach(el => el.onclick = () => {
+    const p = findAny(+el.dataset.pid);
+    if (p) showDetail(p);
+  });
+  bindScatter();
 }
 // Zet filters + veld op de gevraagde behoefte en spring naar het Spelers-tabblad.
 function scoutFor(s) {
@@ -4951,6 +5935,32 @@ $('f-hist-period').addEventListener('change', async () => {
 });
 $('btn-adv').onclick = advDialog;
 $('f-staffrole').addEventListener('change', applyFilters);
+// Trainingssterren-filter (staf): categorie kiezen zet de minimumster op 0.5★ als die nog
+// leeg staat, en een minimumster zonder categorie kiest de eerste categorie — zo doet
+// elke keuze meteen iets.
+$('f-tr-cat').addEventListener('change', () => {
+  if ($('f-tr-cat').value && +$('f-tr-min').value === 0) $('f-tr-min').value = '1';
+  applyFilters();
+});
+$('f-tr-min').addEventListener('change', () => {
+  if (+$('f-tr-min').value > 0 && !$('f-tr-cat').value) $('f-tr-cat').value = TRAINING_CATEGORIES[0].id;
+  applyFilters();
+});
+$('f-tr-dual').addEventListener('change', () => {
+  saveTrainingOpts();
+  applyFilters();
+  if (state.selected) showDetail(state.selected);
+});
+let trTimeTm;
+$('f-tr-time').addEventListener('input', () => {
+  clearTimeout(trTimeTm);
+  trTimeTm = setTimeout(() => { saveTrainingOpts(); applyFilters(); if (state.selected) showDetail(state.selected); }, 150);
+});
+$('f-tr-time').addEventListener('change', () => {
+  const o = trainingOpts();
+  $('f-tr-time').value = String(o.timePct);
+  saveTrainingOpts();
+});
 $('f-gender').addEventListener('change', applyFilters);
 // Divisie-zoekbalk: filter terwijl je typt + eigen suggestie-dropdown (app-stijl, i.p.v.
 // de native datalist die als lichte "wolk" uit de donkere UI viel).
@@ -4989,8 +5999,12 @@ $('btn-clear').onclick = () => {
   document.querySelectorAll('#filters input[type=checkbox]').forEach(i => i.checked = false);
   $('f-staffrole').value = ''; $('f-gender').value = ''; $('f-interest').value = '0'; $('f-contract').value = ''; $('f-tstatus').value = '';
   $('f-foot').value = '';
+  $('f-note').value = '';
+  $('f-tr-cat').value = ''; $('f-tr-min').value = '0';
+  restoreTrainingOpts();   // dubbele rol/werkdruk zijn simulatie-instellingen, geen filter
   state.advF = []; saveAdv();
   state.clubFilter = '';   // klikfilter op clubnaam hoort ook bij "wissen"
+  state.clubSet = [];
   activePos.clear();
   document.querySelectorAll('.pos-node').forEach(n => n.classList.remove('on'));
   state.myTeam = 'all'; renderMyTeamChips();   // subteamchip (Eerste/Jeugd) hoort ook bij "wissen"
@@ -5003,6 +6017,10 @@ $('btn-export-fm').onclick = exportShortlistFm;
 $('btn-coffee').onclick = openKofi;
 $('btn-report').onclick = reportBug;
 $('es-report').onclick = reportBug;
+$('btn-notes-export').onclick = exportNotes;
+$('btn-notes-import').onclick = importNotes;
+$('btn-backup-export').onclick = exportBackup;
+$('btn-backup-import').onclick = importBackup;
 // Handmatige update-check in Instellingen, naast de stille 20-uurs autocheck.
 // Resultaat verschijnt als notitie onder de knop; een gevonden update toont
 // bovendien het gewone update-pilletje in de topbar (zelfde vervolgflow).
@@ -5067,6 +6085,16 @@ document.querySelectorAll('.fsection[data-sec]').forEach(sec => {
 // '/' focust het zoekveld
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !e.target.closest?.('input, select, textarea')) { e.preventDefault(); $('f-name').focus(); }
+});
+
+// Space = shortlist aan/uit voor het geselecteerde profiel, c = vergelijken (zoals de
+// knoppen in het profiel). Ctrl/Cmd-combinaties blijven van de browser.
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('input, select, textarea')) return;
+  if (!state.selected) return;
+  if (e.code === 'Space') { e.preventDefault(); toggleShortlist(state.selected.id); }
+  else if (e.key === 'c' || e.key === 'C') { e.preventDefault(); toggleCompare(state.selected.id); }
 });
 
 // ↑/↓ bladert door de rijen; het detailpaneel volgt
@@ -5216,6 +6244,35 @@ $('btn-fetch').onclick = async () => {
   }
 };
 
+// ---------- prestatie-overlay (?perf) ----------
+// Alleen met ?perf in de URL: laadfasen, filterduur en (waar de browser het levert) het
+// JS-heapgebruik. Bedoeld om te bepalen of een kolom-/typed-array-rewrite de moeite is;
+// zonder de vlag gebeurt er niets.
+const PERF = /[?&]perf\b/.test(location.search);
+const perfMarks = [];
+let perfFilterMs = 0;
+function perfMark(name) { if (PERF) perfMarks.push([name, performance.now()]); }
+function perfRender() {
+  if (!PERF) return;
+  let box = $('perf-box');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'perf-box';
+    document.body.appendChild(box);
+  }
+  const mb = n => (n / 1048576).toFixed(0) + ' MB';
+  const rows = [`players ${state.players.length.toLocaleString()} · staff ${state.staff.length.toLocaleString()}`];
+  if (performance.memory) {
+    rows.push(`heap ${mb(performance.memory.usedJSHeapSize)} / ${mb(performance.memory.totalJSHeapSize)} (limiet ${mb(performance.memory.jsHeapSizeLimit)})`);
+  }
+  rows.push(`laatste filter: ${perfFilterMs.toFixed(1)} ms over ${state.filtered.length.toLocaleString()} rijen`);
+  if (perfMarks.length) {
+    const t0 = perfMarks[0][1];
+    for (const [n, tm] of perfMarks) rows.push(`${n}: ${(tm - t0).toFixed(0)} ms`);
+  }
+  box.innerHTML = rows.map(r => `<div>${escHtml(r)}</div>`).join('');
+}
+
 function applyLang() {
   document.documentElement.lang = state.lang;
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
@@ -5236,8 +6293,10 @@ function applyLang() {
   renderClubBadge();
   renderVerWarn();
   buildStaffRoles();
+  buildTrainingCatOptions();
   buildGenderFilter();
   buildFootOptions();
+  buildNoteOptions();
   buildRoleSelect();
   buildDivisions();
   renderDevSection();
@@ -5254,6 +6313,12 @@ function applyLang() {
 }
 
 function setMode(mode) {
+  // Scrollpositie per tabel-tab onthouden: heen en weer springen tussen Spelers/Staf/
+  // Shortlist zet je anders elke keer weer bovenaan.
+  const wrapEl = $('table-wrap');
+  if (state.mode !== mode && wrapEl && !['analysis', 'bestxi', 'clubs'].includes(state.mode)) {
+    state.scrollMem[state.mode] = wrapEl.scrollTop;
+  }
   state.mode = mode;
   const isAn = mode === 'analysis';
   const isXi = mode === 'bestxi';
@@ -5269,6 +6334,7 @@ function setMode(mode) {
 
   $('fg-pitch').style.display = mode === 'staff' || isCustomView ? 'none' : '';
   $('fg-staffrole').style.display = mode === 'staff' ? '' : 'none';
+  $('fg-training').style.display = mode === 'staff' ? '' : 'none';
   buildGenderFilter();
   $('fg-role').style.display = mode === 'staff' || isCustomView ? 'none' : '';
   $('f-meta-row').style.display = mode === 'staff' ? 'none' : '';
@@ -5304,6 +6370,8 @@ function setMode(mode) {
   if (!activeCols().find(c => c.key === state.sortKey)) { state.sortKey = 'ca'; state.sortDir = -1; }
   renderTable();
   applyFilters();
+  // Scrollpositie per tabel-tab terugzetten (0 als we die tab nog niet bezocht hebben).
+  $('table-wrap').scrollTop = state.scrollMem[mode] || 0;
 }
 
 // BINDINGS DES NOUVEAUX ONGLETS
@@ -5418,6 +6486,7 @@ initHeartbeat();
 buildPitch();
 $('btn-pos-all').onclick = selectAllPositions;
 $('btn-pos-none').onclick = clearAllPositions;
+restoreTrainingOpts();
 applyLang();
 document.body.classList.toggle('hide-capa', state.hideCapa);
 document.body.classList.toggle('hide-meta', state.hideMeta);

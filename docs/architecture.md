@@ -3,7 +3,7 @@
 Scope: the shipped portable Windows x64 ZIP (FM27 branch). Derived from a full read of
 `app/*.js`, `app/index.html`, `docs/*`, and from the live runtime directory
 `%LOCALAPPDATA%\FMSuperScout\FM27` (dump 274.9 MB, 181,682 players / 64,745 staff, scan of
-2026-11-22 08:50). `tools/` and `test/` are **not** part of this ZIP; the README references
+2026-11-22 08:50; re-validated for build 26797085 on 2026-11-26: 292.3 MB, 184,582 players / 64,758 staff; re-validated for build 27154886 (27.2.0+2531741) on 2026-12-15: isolated dump 386.0 MB, 257,214 players / 58,790 staff). `tools/` and `test/` are **not** part of this ZIP; the README references
 them for a source checkout only.
 
 Read [fm27-build-coupling.md](fm27-build-coupling.md) together with this file: the reader is
@@ -20,14 +20,22 @@ pinned to one exact game build and each game patch needs new evidence.
 | `dist\runtime\node.exe` | Bundled Node (v24.22.2). No npm dependencies are required. |
 | `app\server.js` | Local HTTP server: static files, JSON API, history store, shortlist export, self-update plumbing, window lifecycle. |
 | `app\reader-process.js` | Spawns and supervises `dist\reader\FMSuperScout.Reader.exe`; owns `status.json` placeholders and `reader.log`. |
-| `dist\reader\` | Self-contained .NET 10 x64 reader (`FMSuperScout.Reader.exe`/`.dll`, coreclr, host, BCL). CLI: `probe`, `dump --data-dir <dir>`. |
+| `dist\reader\` | Self-contained .NET 10 x64 reader (`FMSuperScout.Reader.exe`/`.dll`, coreclr, host, BCL). CLI: `probe`, `dump --data-dir <dir>`. Since 2026-12-20 the DLL is the block-cached build (SHA256 `4D01D683…7AA39`); see `docs\reader-performance.md`. |
+| `reader\` | C# source of the reader (recovered from the shipped DLL, then patched for performance). Build notes: `reader\README.md`. |
+| `dist\reader-1.5.0-fm27.2-pre-perf-backup\` | Pre-block-cache DLL (SHA256 `1C03FB2F…4AD46`), kept for rollback of the 2026-12-20 performance change. |
 | `dist\reader-fm27.1-backup\` | Previous reader DLL (62,464 → 61,952 bytes), kept for rollback. |
+| `dist\reader-fm27.2-backup\` | Untouched 1.5.0-fm27.2 DLL from before the 26797085 byte patch (see `docs\fm27-build-26797085-reader-binary-patch.md`), kept for rollback. |
+| `dist\reader-fm27.1.1-backup\` | 26797085-patched DLL (SHA256 `7B71FD83…393AC1`) from before the 27154886 re-pin (see `docs\fm27-build-27154886-reader-binary-patch.md`), kept for rollback. |
+| `dist\reader-fm27.2.0-backup\` | 27154886-patched DLL (SHA256 `ECE5938A…9196B1`) from before the 27314995 re-pin (see `docs\fm27-build-27314995-reader-binary-patch.md`), kept for rollback. |
 | `app\app.js` | Entire viewer: i18n (nl/en/fr/de), streaming dump parser, virtualised table, filters, profiles, best XI, transfer report, squad analysis, clubs view, history/growth, shortlist, player cards, bug report. |
 | `app\index.html`, `style.css` | Shell and styling. |
 | `app\fmf.js` | Reads an existing FM shortlist `.fmf` as byte template and builds a new one. |
 | `app\nations.js` | Nation table keyed by FM's stable nation ID: `[nl, en, fr, de, eu]`. |
 | `docs\fm27-validation.md` | Build-validation ledger: gate, pinned RVAs, witness players, live counts. |
 | `docs\fm27-build-26340721-reader.patch` | Historical source diff for the 26340721 milestone (not the shipped binary revision). |
+| `docs\fm27-build-27314995-reader-binary-patch.md` | Byte-level record of the 27314995 (27.2.1+2536568) re-pin: measured RVAs, exact edit offsets and hashes, verification, limits. |
+| `docs\fm27-build-27154886-reader-binary-patch.md` | Byte-level record of the 27154886 (27.2.0+2531741) re-pin (historical). |
+| `docs\fm27-build-26797085-reader-binary-patch.md` | Byte-level record of the previous 26797085 re-pin (historical). |
 
 No frameworks, no bundler, no transpiler: plain ES2020 in the browser, CommonJS in Node, C# in the reader.
 
@@ -98,12 +106,12 @@ FMSuperScout.Reader.exe probe
 FMSuperScout.Reader.exe dump --data-dir "%LOCALAPPDATA%\FMSuperScout\FM27"
 ```
 
-Observed `probe` output (FM closed at the time of writing):
+Observed `probe` output (2026-12-16, FM running, save not yet required):
 
 ```json
-{"installed":true,"running":false,"supported":true,"processId":0,
+{"installed":true,"running":true,"supported":true,"processId":19708,
  "gameDir":"c:\\program files (x86)\\steam\\steamapps\\common\\Football Manager 27",
- "productVersion":"27.1.0+2505117","steamBuildId":"26620374"}
+ "productVersion":"27.2.1+2536568","steamBuildId":"27314995"}
 ```
 
 `dump` exits non-zero on any failure and prints the reason to stdout/stderr, which the server
@@ -124,7 +132,7 @@ redirects into `reader.log`.
 
 `{"state":"scanning"|"done"|"error","players":n,"staff":n,"at":"<iso>","progress":0..1,"error":"…"}`
 
-Live example: `{"state":"done","players":181682,"staff":64745,"at":"2026-11-22T08:50:20"}`.
+Live example: `{"state":"done","players":257214,"staff":58790,"at":"2026-12-15T19:37:31"}` (build 27154886).
 `progress` and `error` are optional; the viewer tolerates older shapes.
 
 ### Telemetry
@@ -134,8 +142,12 @@ product version against the pinned offsets, vtable candidate counts, squad-walk 
 manager/club, derived season year, in-game date plus cross-check votes, player/staff dedupe and
 total timing. `diagnostics.txt` adds the class-offset histogram and phase timings.
 
-Last run: 301,526 vtable candidates, 181,682 players / 64,745 staff, native array walk 93.9 s,
+Run for the 27.1.0 layout: 301,526 vtable candidates, 181,682 players / 64,745 staff, native array walk 93.9 s,
 two squad walks 4.4 s each, JSON write 1.7 s, total 104.8 s, 274.9 MB written.
+Run for 27.1.1+2511875 (26797085, 2026-11-26): 304,394 vtable candidates, 184,582 players / 64,758 staff kept from 232,428 player and 79,649 staff array pointers, 30,184 clubs, total 52.5 s, 292,296,546 bytes written.
+Run for 27.2.0+2531741 (27154886, 2026-12-15, isolated export): 391,321 vtable candidates, 257,214 players / 58,790 staff from ~327.8k player and ~67k staff array pointers, 30,184 clubs, total 70.2 s, 385,990,020 bytes written.
+Run for 27.2.1+2536568 (27314995, 2026-12-20, shipped pre-change build): 397,219 vtable candidates, 256,215 players / 67,186 staff, 30,184 clubs, native array walk 82.2 s, two squad walks 3.0 / 3.0 s, JSON write 2.1 s, total 91.0 s, 390,109,001 bytes written.
+Run for the same save with the block-cached reader (2026-12-20, `docs/reader-performance.md`): native array walk 3.2–3.4 s, squad walks 0.3–0.4 / 0.9 s, JSON write 1.4–1.5 s, total 6.4–7.3 s (7.9 s wall), 617,737 page reads, 2.2 s in `ReadProcessMemory`, 317 MB allocated, 389.9 MB written. `diagnostics.txt` now also carries a `Leesprofiel:` line with those counters.
 
 ---
 
@@ -146,11 +158,11 @@ Shape as observed on disk (values trimmed for readability):
 ```jsonc
 {
   "meta": {
-    "generated": "2026-11-22T08:50:18",
-    "gameDate": "2030-03-02", "gameDateSource": "estimated", "gameYear": 2030,
+    "generated": "2026-12-15T19:37:29",
+    "gameDate": "2032-06-24", "gameDateSource": "estimated", "gameYear": 2032,
     "readerVersion": "1.5.0-fm27.2",
-    "steamBuildId": "26620374",
-    "gameVersion": "27.1.0+2505117", "supportedVersion": "27.1.0+2505117", "versionOk": true,
+    "steamBuildId": "27154886",
+    "gameVersion": "27.2.0+2531741", "supportedVersion": "27.2.0+2531741", "versionOk": true,
     "manager": "Ryan Friel", "myClub": "Newcastle United", "myClubRep": 7233,
     "currency": "GBP",
     "source": "FMSuperScout external reader v1.5.0-fm27.2"
@@ -179,7 +191,7 @@ Shape as observed on disk (values trimmed for readability):
       "nat": ["England"], "natId": 797,
       "club": null, "div": null, "ca": 91, "pa": 183,
       "wage": null, "expires": null, "job": "Staflid",
-      "staffAttrs": { "Aanvallen": 12, "...": "20 keys, Dutch names" }
+      "staffAttrs": { "Aanvallen": 12, "...": "22 keys: 20 legacy Dutch keys + Authority/Adaptability (legacy GK keys dropped)" }
     }
   ]
 }
@@ -188,7 +200,8 @@ Shape as observed on disk (values trimmed for readability):
 Schema asymmetries that cost time if forgotten:
 
 - Player attribute keys are Latin (FM UI names), staff attribute keys are Dutch — separate
-  lookup tables in `app.js`.
+  lookup tables in `app.js` (the FM27 `Authority`/`Adaptability` staff keys are English;
+  see `docs/fm27-staff-attributes.md`).
 - `foot` is Dutch (`Rechts` / `Links` / `Beide`) because it is read from a game string; the
   viewer maps it for display.
 - `job` is the internal value `Staflid` for most staff; the viewer translates it by `jobId`.
@@ -249,6 +262,65 @@ A composite value (`"DM, MC"`) yields one span per code, so a click filters on e
 one. Clicking the same value again clears the filter; each click also resets the table scroll,
 because the row that was clicked can fall outside the much shorter result list.
 
+### Staff training ratings
+
+`TRAINING_CATEGORIES` (in `app.js`) holds the nine FM27 training categories and their attribute
+weights (2.0 + 1.0 = 3, or 3.0 for the single-attribute Fitness/Goalkeeping rows; Possession
+weights the Tactical/Technical aspect 2× and `Balbezit` 1×). Per coach
+the viewer derives a 0–100 raw score — `trunc(Σ weight × attr)` + `trunc(40 × (Motivating +
+Authority + Determination) / 60)` — then optionally applies the dual-role penalty
+(`trunc(raw × 0.75)`) and the workload split (`raw − floor(floor(raw/2) × (100 − timePct) / 100)`).
+Half-star thresholds: 90–100 = 5.0★, stepping down 0.5★ per 10 points to 0.5★ (1–9); 0 renders as
+`–`. The dump has no star ratings, so these are estimates from attributes; **Dual role** and
+**Workload %** are simulation inputs (`f-tr-dual`, `f-tr-time`, preserved in localStorage) because
+neither value exists in the dump. Ratings show as sortable staff columns (after PA, with a tooltip
+breakdown), a *Training* filter section (category + minimum stars, preset-aware) and a box in the
+staff profile. Full weight table and cross-check: `docs/fm27-staff-attributes.md` §6.
+
+### Notes and tags
+
+Personal scouting notes live in `localStorage.fmss27_notes`, keyed by FM uid — never on the dump
+records, so a new scan keeps them and the dump shape stays untouched. A record is
+`{t, tags[], at, n, c}`: free text (max 4000 chars), tags from the fixed vocabulary
+`buy | loan | watch | sell | doubt | no`, the timestamp, and a name/club snapshot so a note stays
+readable after the player leaves the scanned database. `noteOf` / `noteHas` / `noteCell` /
+`noteDot` render it; the editor in `showDetail` saves on a 400 ms debounce through
+`saveNoteInput`, and `flushNote()` runs first thing in `showDetail` so a pending edit is written
+before the panel is rebuilt (the textarea element travels with the pending record — looking it up
+again would attach the text to the next player). Notes surface as a coloured dot before the name,
+an optional `note` column (hidden by default), the `f-note` filter select (all / has note / tag,
+chipped and preset-aware), two extra CSV columns, and a JSON export/import pair in Settings —
+the only data here a dump cannot regenerate. A full storage quota is caught and reported, the
+note stays in memory.
+
+### Analysis, exports, shortcuts
+
+- **Contracts & wages** (`contractPlan` / `contractsHtml`, Analyse tab): four expiry buckets
+  (≤6 m, 6–12 m, 1–2 yr, 2 yr+) with head-count and wage per bucket, a wage-bill line, the wage
+  freed within 12 months and the number of players without a contract date. Each short bucket has
+  a *Filter* button that reproduces the query in the grid (`f-myclub` + `f-contract`).
+- **Since the reference date** (`scanReport` / `scanReportHtml`): local, no server call — squad
+  risers/fallers by `caGrowth` (capped list of 5 each) and squad members whose first observation is
+  after the reference index (`isNewSince`). Renders only when `histReady()`.
+- **Spread** (`drawScatter`, Analyse tab): canvas scatter of up to 2500 evenly sampled rows from the
+  current filtered list, axes selectable between CA/PA/age/value/meta/growth/interest, points
+  coloured by position group, hover tooltip, click opens the profile.
+- **Similar players** (`similarPlayers`, profile → *Vergelijkbare spelers*): weighted absolute
+  attribute distance using the same FM27 positional weights as `metaScore`, scaled so 20 points of
+  difference on an attribute scores 0 %. Candidates are filtered first on position group, age ±4 and
+  PA ±25, so the 181k scan stays interactive; the search runs on click, not on every profile open.
+- **Club drill-down and multi-select**: club names in *Clubs & Divisions* set `state.clubFilter` and
+  jump to the grid; shift-click (there or on a club cell) toggles membership in `state.clubSet`,
+  which is chipped and preset-aware. `f-note`-style single-select behaviour is unchanged.
+- **Export current view / backup**: `.chip-csv` in the chip bar writes the visible columns of
+  `state.filtered` (capped at 50 000 rows) as CSV; Settings → *Shortlist & presets* exports/imports
+  a JSON backup (shortlist ids + presets, newest preset with the same name wins).
+- **`?perf`** (`PERF` / `perfMark` / `perfRender`): opt-in overlay with load phases, the duration of
+  the last `applyFilters` and the JS heap, for deciding whether a columnar rewrite is warranted.
+- **Shortcuts and continuity**: `Space` toggles the shortlist for the selected profile, `c` toggles
+  compare, arrow keys keep browsing; scroll positions are remembered per tab in `state.scrollMem`
+  and the profile shows a *Recent* strip from `fmss27_recent`.
+
 ---
 
 ## 7. Values the viewer derives (not stored in the dump)
@@ -260,7 +332,9 @@ FIFA art. 19 minors), `statusHtml` (free / listed / loan / release / not-for-sal
 `metaAtRole` (positional FM27 weighting, multi-position players weighted by impact),
 `projectAttrs` / `physGrowthFactor` (physical growth stops at 23), `getAge` (birth year and
 day-of-year against `refYear`/`refDoy`), `monthsUntil` / `expiresHtml`, `loanStatus`,
-`clubLabel`, `isEu` (nation ID first, multi-language name fallback).
+`clubLabel`, `isEu` (nation ID first, multi-language name fallback), `trainingRatings` /
+`trainingParts` (FM27 training-category star estimates from the staff attributes; see §6 and
+`docs/fm27-staff-attributes.md` §6).
 
 The README states these models were **not recalibrated for FM27**; they are FM26-era heuristics
 applied to FM27 data. Treat fees, interest and role scores as indicative.
@@ -271,12 +345,12 @@ applied to FM27 data. Treat fees, interest and role scores as indicative.
 
 | Location | Content |
 |---|---|
-| `dump.json` | Full export, 274.9 MB in the observed save. |
+| `dump.json` | Full export, 274.9 MB in the observed save (386.0 MB for the 2026-12-15 export: 257,214 players + 58,790 staff). |
 | `status.json` | Scan state machine (see §4). |
 | `reader.log`, `diagnostics.txt` | Telemetry for support. |
 | `scan-config.json` | `{db}`; read by the reader on every scan. |
 | `history\<manager-slug>.json` | Delta-only history: `{manager, dates[], attrKeys[], players{uid:{date:[ca,pa,value,flatAttrs?]}}}`. 113.7 MB with dates from 2028-05-31 to 2030-03-02. |
-| browser localStorage | `fmss27_loadmark`, `fmss27_hist_at`, `fmss27_histperiod`, `fmss27_loads`, `fmss27_intake_seen`, `fmss27_cur`, `fmss27_lang`, `fmss27_wageper`, `fmss27_hidemeta`, `fmss27_hidecapa`, `fmss27_profmode`, `fmss27_fmf_name`, column/preset/shortlist state, `fmss27_updchk`, `fmss27_upd_dismiss`. |
+| browser localStorage | `fmss27_loadmark`, `fmss27_hist_at`, `fmss27_histperiod`, `fmss27_loads`, `fmss27_intake_seen`, `fmss27_cur`, `fmss27_lang`, `fmss27_wageper`, `fmss27_hidemeta`, `fmss27_hidecapa`, `fmss27_profmode`, `fmss27_fmf_name`, `fmss27_notes` (personal notes/tags per uid), `fmss27_recent` (last viewed profiles), `fmss27_tr_dual`, `fmss27_tr_time` (staff training simulation options), column/preset/shortlist state, `fmss27_updchk`, `fmss27_upd_dismiss`. |
 | FM shortlists folder | `<name>.fmf` built from a byte template (`fmf.js`); the game is never modified in memory. |
 
 History rules (server side): a row is written only when CA/PA changed, the value moved by more
@@ -294,7 +368,7 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
 | No dump yet | `hasDump: false` | Empty state with the 3-step instructions |
 | Reader exe missing | `readerInstalled: false`, refresh 503 | Banner "Reader missing…" |
 | FM not running | `probe.running: false` | "Start FM and load your save first" |
-| Unsupported game build | reader refuses to write, status `error` | Reader's message in the red banner |
+| Unsupported game build | reader refuses to write, status `error`; `probe` / `/api/fmstatus` report `supported: false` plus the found `productVersion` / `steamBuildId` | Reader's message in the red banner (it names only the *expected* pair) |
 | Request never picked up | 15 s timer, no `scanning`, unchanged `dumpTime` | "Not picked up" + troubleshooting link |
 | FM crashed mid-scan | `scanning` with status file older than 15 s | "Scan stalled" |
 | Half-written dump | stream parser `_complete === false` / no `meta.generated` | "Dump incomplete" |
@@ -312,9 +386,9 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
    (`installed` / `running` / `supported` / `processId` / `gameDir` / `productVersion` /
    `steamBuildId` only). The BepInEx-era setup box can therefore not appear.
 2. **FM26-era copy still used in user-facing text**: "Run tools/setup-local.ps1" (there is no
-   `tools\` in the ZIP), `reportBug()` citing `%LOCALAPPDATA%\FMSuperScout\` (the real path has
-   `\FM27`) and `BepInEx\LogOutput.log`, and the `verWarn` fallback `supportedVersion` value
-   `27.0.1+2503222`.
+   `tools\` in the ZIP) and `reportBug()` citing `%LOCALAPPDATA%\FMSuperScout\` (the real path has
+   `\FM27`) and `BepInEx\LogOutput.log`. The `verWarn` fallback `supportedVersion` now follows the
+   current pin (`27.2.1+2536568`).
 3. **Size profile**: 275 MB dump, 181k players × 49 attributes, 114 MB history file; the OOM
    marker path exists because a large save can kill the tab. History is bounded by date count
    (120), not by bytes.
@@ -325,4 +399,3 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
 6. **Automatic updates are intentionally disabled**: the server answers 410 on the update routes
    and `checkUpdate()` returns `null`. Update by replacing the folder.
 7. Fee, interest and role models are FM26-calibrated; see §7.
-

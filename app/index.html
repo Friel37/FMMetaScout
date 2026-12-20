@@ -68,6 +68,16 @@
   <label class="set-row set-toggle"><span data-i18n="showMeta">Meta-score tonen</span>
     <input type="checkbox" id="set-hidemeta"></label>
   <div class="set-div"></div>
+  <div class="set-row"><span data-i18n="notesLabel">Notities</span>
+    <span style="display:flex; gap:6px;">
+      <button id="btn-notes-export" class="set-link" data-i18n="noteExportBtn">Exporteren</button>
+      <button id="btn-notes-import" class="set-link" data-i18n="noteImportBtn">Importeren…</button>
+    </span></div>
+  <div class="set-row"><span><span data-i18n="backupLabel">Shortlist &amp; presets</span></span>
+    <span style="display:flex; gap:6px;">
+      <button id="btn-backup-export" class="set-link" data-i18n="noteExportBtn">Exporteren</button>
+      <button id="btn-backup-import" class="set-link" data-i18n="noteImportBtn">Importeren…</button>
+    </span></div>
   <div class="set-about">
     <span id="set-version"></span>
     <button id="btn-updcheck" class="set-link" data-i18n="updCheckBtn">Zoek updates</button>
@@ -123,6 +133,29 @@
     <div class="fgroup" id="fg-staffrole" style="display:none">
       <label data-i18n="staffrole">Staf-rol</label>
       <select id="f-staffrole"><option value="">–</option></select>
+    </div>
+
+    <div class="fsection" data-sec="training" id="fg-training" style="display:none">
+      <div class="fsec-head" data-i18n="trSection">Training</div>
+      <div class="frow"><span data-i18n="trCat">Categorie</span>
+        <select id="f-tr-cat"><option value="">–</option></select></div>
+      <div class="frow"><span data-i18n="trMinStars">Min. sterren</span>
+        <select id="f-tr-min">
+          <option value="0" data-i18n="all">Alle</option>
+          <option value="1">0.5★</option>
+          <option value="2">1.0★</option>
+          <option value="3">1.5★</option>
+          <option value="4">2.0★</option>
+          <option value="5">2.5★</option>
+          <option value="6">3.0★</option>
+          <option value="7">3.5★</option>
+          <option value="8">4.0★</option>
+          <option value="9">4.5★</option>
+          <option value="10">5.0★</option>
+        </select></div>
+      <label class="chk"><input type="checkbox" id="f-tr-dual"> <span data-i18n="trDualRole">Dubbele rol</span></label>
+      <div class="frow"><span data-i18n="trWorkload">Werkdruk %</span>
+        <input type="number" id="f-tr-time" min="0" max="100" step="5" value="100"></div>
     </div>
 
     <div class="fsection" data-sec="role" id="fg-role">
@@ -209,6 +242,8 @@
       <label class="chk"><input type="checkbox" id="f-myclub"> <span data-i18n="myclub">Mijn club</span></label>
       <div id="myteam-chips" style="display:none"></div>
       <label class="chk"><input type="checkbox" id="f-shortlist"> <span data-i18n="onlyshortlist">Alleen shortlist</span></label>
+      <div class="frow"><span><span data-i18n="c_note">Notitie</span> <span class="col-help" data-help="noteHint">?</span></span>
+        <select id="f-note"><option value="" data-i18n="all">Alle</option></select></div>
     </div>
 
     <button id="btn-clear" data-i18n="clearfilters">Filters wissen</button>

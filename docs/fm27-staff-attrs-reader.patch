@@ -1,0 +1,50 @@
+reader/Fields.cs + reader/Dumper.cs — corrected FM27 staff attribute mapping.
+
+Changes:
+1. Drop the two legacy FM26 goalkeeper keys (KV_distributie 0x2A, KV_vangen 0x29);
+   FM27 has a single Goalkeeping attribute (KV_reflexen, slot 27).
+2. Add ("Authority", 0x04) — raw 1-20 byte in the staff attribute block.
+3. Read "Authority" through the raw path (ClampAttr + U8), like "Jeugd".
+4. Add "Adaptability" from the person personality byte (PERO_ADAPTABILITY = 0x70,
+   raw 1-20) — this is the value FM27 shows in the staff profile under Mental
+   Attributes. (Slot 11 in the attribute block is Chairman Resources, not Adaptability.)
+
+diff --git a/reader/Fields.cs b/reader/Fields.cs
+--- a/reader/Fields.cs
++++ b/reader/Fields.cs
+@@
+     public static readonly (string key, int off)[] StaffAttrs =
+     {
+         ("Aanvallen", 0x22), ("Verdedigen", 0x23), ("Fitheid", 0x24), ("Balbezit", 0x25),
+         ("Technisch", 0x26), ("Tactisch", 0x27), ("Standaardsituaties", 0x33),
+         ("Vastberadenheid", 0x0D), ("Man-management", 0x1E), ("Motiveren", 0x1F),
+         ("Oordeel_vermogen", 0x1C), ("Oordeel_potentie", 0x1D), ("Oordeel_staf", 0x32),
+         ("Onderhandelen", 0x31), ("Tactische_kennis", 0x21), ("Fysiotherapie", 0x20),
+         ("Sportwetenschap", 0x2F), ("Data_analyse", 0x2C), ("Jeugd", 0x0C),
+-        ("KV_distributie", 0x2A), ("KV_vangen", 0x29), ("KV_reflexen", 0x1B),
++        ("KV_reflexen", 0x1B),
++        ("Authority", 0x04),
+     };
+ }
+
+diff --git a/reader/Dumper.cs b/reader/Dumper.cs
+--- a/reader/Dumper.cs
++++ b/reader/Dumper.cs
+@@
+-        foreach (var (key, off) in Fields.StaffAttrs)
+-        {
+-            ulong addr = st + (ulong)Fields.NPLO_ATTRS + (ulong)off;
+-            e.StaffAttrs[key] = key == "Jeugd" ? ClampAttr(m.U8(addr)) : Attr(m, addr);
+-        }
++        foreach (var (key, off) in Fields.StaffAttrs)
++        {
++            ulong addr = st + (ulong)Fields.NPLO_ATTRS + (ulong)off;
++            e.StaffAttrs[key] = key is "Jeugd" or "Authority"
++                ? ClampAttr(m.U8(addr)) : Attr(m, addr);
++        }
++        // FM27 staff profile "Adaptability" = personality byte at person + 0x70 (raw 1-20).
++        e.StaffAttrs["Adaptability"] = ClampAttr(m.U8(person + Fields.PERO_ADAPTABILITY));
+
+Rebuild / publish the reader from source, then verify against the witnesses in
+docs/fm27-staff-attributes.md (Authority 11 / 16 / 15; Adaptability 15 / 13 / 20 for
+Rafel Pol / James Marwood / Pep Guardiola; no KV_distributie or KV_vangen keys).

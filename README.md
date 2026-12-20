@@ -3,8 +3,8 @@
 This branch uses an external, read-only .NET reader and the existing local web viewer.
 BepInEx, game-folder changes and the in-game F9 hotkey are not used.
 
-Supported: Steam App ID 4530370, build 26620374, game_plugin.dll product version
-27.1.0+2505117. Other builds are rejected until their memory layout is verified.
+Supported: Steam App ID 4530370, build 27314995, game_plugin.dll product version
+27.2.1+2536568. Other builds are rejected until their memory layout is verified.
 
 ## Start
 
@@ -40,6 +40,9 @@ and packaging scripts are not the FM27 setup workflow. The release is a portable
 `dump --data-dir <directory>` performs one export. The server launches it on demand.
 It uses OpenProcess with query/read rights and ReadProcessMemory; it never writes game memory.
 Native player, staff and club arrays replace the old whole-process heap scan.
+The reader's C# source now ships in `reader\` (recovered from the shipped DLL, then rebuilt with a
+4 KB page-window read cache and pointer caches); see [reader performance](docs/reader-performance.md).
+A 256k-player export takes about 6–8 s instead of ~91 s; `diagnostics.txt` reports the phase timings.
 
 Field-layout leads came from the local fm-editor FM27 layout documentation and were
 checked against this Windows process. The reader is independent of that application.
@@ -48,7 +51,9 @@ See [FM27 validation](docs/fm27-validation.md) for tested coverage and limitatio
 [build coupling](docs/fm27-build-coupling.md) for the pinned offsets and the re-validation steps.
 
 The viewer retains search, filters, comparisons, shortlist, staff, squad analysis and
-history. **Export to FM27** writes the shortlist's players as an FM shortlist file into
+history, plus personal notes and tags per player (in the browser, JSON-exportable), a contract/wage planner, a spread chart, a "similar players" search and a CSV/JSON export of the current view.
+The staff tab shows estimated FM27 training star ratings per training category (computed from the
+staff attributes; dual role and workload are simulation inputs), see `docs/fm27-staff-attributes.md` §6. **Export to FM27** writes the shortlist's players as an FM shortlist file into
 `Documents\Sports Interactive\Football Manager 27\shortlists` (load it in FM via the
 shortlist screen). This only writes that file; game memory is never touched. Value fallbacks, interest, potential projections and role/meta scores remain
 estimates using the existing models; they have not been recalibrated for FM27.
@@ -58,7 +63,8 @@ The displayed game date is approximate (team schedule / derived season), not the
 
 - Reader missing: run the setup script above.
 - Game not running: launch the supported FM27 Steam installation and load a save.
-- Unsupported version: do not bypass the version gate; offsets need revalidation.
+- Unsupported version: do not bypass the version gate; offsets need revalidation. The reader is
+  currently pinned to build 27314995 / 27.2.1+2536568 (see `docs/fm27-build-coupling.md` §6).
 - Failed read: pause simulation, finish loading, then retry New data. The last good dump stays available.
 - Details: inspect `reader.log`, `status.json` and `diagnostics.txt` in the FM27 data directory.
 - Close the command window to stop the browser-mode server. The standalone window stops its server automatically.
