@@ -385,10 +385,15 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
    !setupState.interopReady`, but the external reader's `probe` never returns those fields
    (`installed` / `running` / `supported` / `processId` / `gameDir` / `productVersion` /
    `steamBuildId` only). The BepInEx-era setup box can therefore not appear.
-2. **FM26-era copy still used in user-facing text**: "Run tools/setup-local.ps1" (there is no
-   `tools\` in the ZIP) and `reportBug()` citing `%LOCALAPPDATA%\FMSuperScout\` (the real path has
-   `\FM27`) and `BepInEx\LogOutput.log`. The `verWarn` fallback `supportedVersion` now follows the
-   current pin (`27.2.1+2536568`).
+2. **FM26-era copy fixed in user-facing text** (2026-12-21): the reader-missing message now says
+   "Re-extract FMSuperScout or rebuild it (see reader/README.md)" instead of `tools/setup-local.ps1`
+   (there is no `tools\` in the ZIP); `reportBug()` points at this fork's issue tracker
+   (`REPO_URL` = `Friel37/FMSuperScout`), names the `Reader:` version and cites the real data dir
+   `%LOCALAPPDATA%\FMSuperScout\FM27` (`diagnostics.txt`, `status.json`, `reader.log`) instead of
+   `BepInEx\LogOutput.log`; the "not picked up" help link points at this repo's README
+   troubleshooting section. Legacy `/api/setup` copy and some source comments still mention
+   BepInEx/F9. The `verWarn` fallback `supportedVersion` follows the current pin
+   (`27.2.1+2536568`).
 3. **Size profile**: 275 MB dump, 181k players × 49 attributes, 114 MB history file; the OOM
    marker path exists because a large save can kill the tab. History is bounded by date count
    (120), not by bytes.

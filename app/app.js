@@ -50,7 +50,7 @@ try { ['fmss27_donate', 'fmss27_donate_at', 'fmss27_days'].forEach(k => localSto
 const CUR_RATE = { '£': 1, '€': 1.16, '$': 1.35 };
 // App-versie: bij een release gelijk trekken met MyAppVersion in installer/FMSuperScout.iss.
 const APP_VERSION = '1.5.0-fm27.2';
-const REPO_URL = 'https://github.com/mavarobli/FMSuperScout';
+const REPO_URL = 'https://github.com/Friel37/FMSuperScout';
 
 // ================= i18n =================
 const I18N = {
@@ -4663,7 +4663,7 @@ async function reportBug() {
     '### What happened?', '', '_Describe the problem here._', '',
     '### Environment (auto-filled)',
     `- FMSuperScout app: v${APP_VERSION}`,
-    `- Plugin: ${m.pluginVersion || 'unknown (dump predates v0.1.34 or no dump loaded)'}`,
+    `- Reader: ${m.readerVersion || m.pluginVersion || 'unknown'}`,
     `- FM game version: ${m.gameVersion || 'unknown'} (supported: ${m.supportedVersion || '?'}, ok: ${m.versionOk ?? '?'})`,
     `- Players/staff loaded: ${state.players.length} / ${state.staff.length}`,
     ...(lastStatus && lastStatus.dumpSize
@@ -4673,8 +4673,7 @@ async function reportBug() {
     ...diag,
     '',
     '### Attach these files (important!)',
-    'From `%LOCALAPPDATA%\\FMSuperScout\\`: `diagnostics.txt` and `status.json`.',
-    'From your FM folder: `BepInEx\\LogOutput.log` (if it exists).',
+    'From `%LOCALAPPDATA%\\FMSuperScout\\FM27\\`: `diagnostics.txt`, `status.json` and `reader.log`.',
   ].join('\n');
   window.open(`${REPO_URL}/issues/new?title=${encodeURIComponent('[bug] ')}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
 }
@@ -6208,7 +6207,7 @@ $('btn-fetch').onclick = async () => {
   const b = $('banner');
   try {
     const st = await (await fetch('/api/fmstatus')).json();
-    if (st.error || st.readerInstalled === false) { b.className='scanning error'; b.innerHTML=bannerMsg('warning', escHtml(st.error || 'Reader missing. Run tools/setup-local.ps1.')); b.onclick=null; return; }
+    if (st.error || st.readerInstalled === false) { b.className='scanning error'; b.innerHTML=bannerMsg('warning', escHtml(st.error || 'Reader missing. Re-extract FMSuperScout or rebuild it (see reader/README.md).')); b.onclick=null; return; }
     if (!st.running) { b.className = 'scanning error'; b.innerHTML = bannerMsg('warning', t('fmNotRunning')); b.onclick = null; return; }
     cancelDumpLoad();
     const response = await fetch('/api/refresh', { method: 'POST' });
@@ -6230,7 +6229,7 @@ $('btn-fetch').onclick = async () => {
         // Structureel niet opgepikt = vrijwel altijd de FM-zelfherstart die de mod-laag
         // eruit gooit (TROUBLESHOOTING.md 4d) → link direct naar de fix.
         b.innerHTML = bannerMsg('warning', t('reqNoPickup')) +
-          ` <a href="https://github.com/mavarobli/FMSuperScout/blob/main/TROUBLESHOOTING.md#4d-fm26-is-not-picking-up-the-request-on-every-single-attempt" target="_blank" rel="noopener">${escHtml(t('reqNoPickupMore'))}</a>`;
+          ` <a href="${REPO_URL}/blob/main/README.md#-troubleshooting" target="_blank" rel="noopener">${escHtml(t('reqNoPickupMore'))}</a>`;
         b.onclick = () => { b.className = 'hidden'; };
       } catch { }
     }, 15000);

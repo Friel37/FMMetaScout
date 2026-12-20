@@ -11,7 +11,7 @@ function createReader(executable, dataDir, runner = {spawn, execFile}) {
     fs.renameSync(file + '.server.tmp', file);
   }
   function probe(cb) {
-    if (!fs.existsSync(executable)) return cb({known:true,readerInstalled:false,running:false,error:'Reader missing. Run tools/setup-local.ps1.'});
+    if (!fs.existsSync(executable)) return cb({known:true,readerInstalled:false,running:false,error:'Reader missing. Re-extract FMSuperScout or rebuild it (see reader/README.md).'});
     runner.execFile(executable, ['probe'], {windowsHide:true,timeout:10000}, (err, out) => {
       try { if(err) throw err; cb({...JSON.parse(out),known:true,readerInstalled:true}); }
       catch(e) {cb({known:true,readerInstalled:true,running:false,error:e.message});}
@@ -19,7 +19,7 @@ function createReader(executable, dataDir, runner = {spawn, execFile}) {
   }
   function refresh() {
     if(child) return {code:409,ok:false,error:'A read is already running.'};
-    if(!fs.existsSync(executable)) {error('Reader missing. Run tools/setup-local.ps1.');return {code:503,ok:false,error:'Reader missing. Run tools/setup-local.ps1.'};}
+    if(!fs.existsSync(executable)) {error('Reader missing. Re-extract FMSuperScout or rebuild it (see reader/README.md).');return {code:503,ok:false,error:'Reader missing. Re-extract FMSuperScout or rebuild it (see reader/README.md).'};}
     fs.mkdirSync(dataDir,{recursive:true});
     const statusFile = path.join(dataDir,'status.json');
     fs.writeFileSync(statusFile+'.server.tmp',JSON.stringify({state:'scanning',players:0,staff:0,at:new Date().toISOString(),progress:0}));
