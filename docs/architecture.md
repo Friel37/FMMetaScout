@@ -1,4 +1,4 @@
-# FMSuperScout 1.5.0-fm27.2 — architecture and data flow
+# FMMetaScout 1.5.0-fm27.2 — architecture and data flow
 
 Scope: the shipped portable Windows x64 ZIP (FM27 branch). Derived from a full read of
 `app/*.js`, `app/index.html`, `docs/*`, and from the live runtime directory
@@ -15,10 +15,13 @@ pinned to one exact game build and each game patch needs new evidence.
 
 | Path | Role |
 |---|---|
-| `Start FMSuperScout.cmd` | Browser mode: opens `http://localhost:8765`, then runs `dist\runtime\node.exe app\server.js`. |
-| `Start FMSuperScout (app-venster).vbs` | Sets `FMSS_APP=1`, starts the server hidden; the server opens a chromeless Edge `--app` window and exits when that window closes. |
+| `FMMetaScout.exe` | Launcher (`launcher\Program.cs`, compiled with the in-box .NET Framework `csc`): checks the layout, sets `FMMS_APP=1`, starts `dist\runtime\node.exe app\server.js` hidden and waits for `/api/status`; the server opens the chromeless Edge `--app` window and the watchdog exits when that window closes. `/browser` runs the server in a visible console (closing it stops the server) and opens the default browser. |
+| `Start FMMetaScout.cmd` | Console fallback launcher: opens `http://localhost:8765`, then runs `dist\runtime\node.exe app\server.js` in the console. |
+| `launcher\Program.cs` | Source of `FMMetaScout.exe` (see above). |
+| `installer\FMMetaScout.iss` | Inno Setup script: per-user install to `{autopf}\FMMetaScout` (= `%LOCALAPPDATA%\Programs\FMMetaScout`, no admin prompt), Start-menu shortcut, uninstaller; user data in `%LOCALAPPDATA%\FMSuperScout\FM27` is left untouched on uninstall. |
+| `tools\make-icon.ps1`, `tools\build-launcher.ps1`, `tools\build-release.ps1` | Release tooling: `app\logo.svg` → `app\logo.ico` (headless Edge + ICO writer), launcher compile (in-box .NET Framework `csc`), staging + portable ZIP + installer + `SHA256SUMS.txt` into `release\` (git-ignored). |
 | `dist\runtime\node.exe` | Bundled Node (v24.22.2). No npm dependencies are required. |
-| `app\server.js` | Local HTTP server: static files, JSON API, history store, shortlist export, self-update plumbing, window lifecycle. |
+| `app\server.js` | Local HTTP server: static files, JSON API, history store, shortlist export, window lifecycle. |
 | `app\reader-process.js` | Spawns and supervises `dist\reader\FMSuperScout.Reader.exe`; owns `status.json` placeholders and `reader.log`. |
 | `dist\reader\` | Self-contained .NET 10 x64 reader (`FMSuperScout.Reader.exe`/`.dll`, coreclr, host, BCL). CLI: `probe`, `dump --data-dir <dir>`. Since 2026-12-20 the DLL is the block-cached build (SHA256 `4D01D683…7AA39`); see `docs\reader-performance.md`. |
 | `reader\` | C# source of the reader (recovered from the shipped DLL, then patched for performance). Build notes: `reader\README.md`. |
@@ -27,7 +30,7 @@ pinned to one exact game build and each game patch needs new evidence.
 | `dist\reader-fm27.2-backup\` | Untouched 1.5.0-fm27.2 DLL from before the 26797085 byte patch (see `docs\fm27-build-26797085-reader-binary-patch.md`), kept for rollback. |
 | `dist\reader-fm27.1.1-backup\` | 26797085-patched DLL (SHA256 `7B71FD83…393AC1`) from before the 27154886 re-pin (see `docs\fm27-build-27154886-reader-binary-patch.md`), kept for rollback. |
 | `dist\reader-fm27.2.0-backup\` | 27154886-patched DLL (SHA256 `ECE5938A…9196B1`) from before the 27314995 re-pin (see `docs\fm27-build-27314995-reader-binary-patch.md`), kept for rollback. |
-| `app\app.js` | Entire viewer: i18n (nl/en/fr/de), streaming dump parser, virtualised table, filters, profiles, best XI, transfer report, squad analysis, clubs view, history/growth, shortlist, player cards, bug report. |
+| `app\app.js` | Entire viewer: i18n (nl/en/fr/de), streaming dump parser, virtualised table, filters, profiles, best XI, transfer report, squad analysis, clubs view, history/growth, shortlist, player cards. |
 | `app\index.html`, `style.css` | Shell and styling. |
 | `app\fmf.js` | Reads an existing FM shortlist `.fmf` as byte template and builds a new one. |
 | `app\nations.js` | Nation table keyed by FM's stable nation ID: `[nl, en, fr, de, eu]`. |
@@ -46,7 +49,8 @@ No frameworks, no bundler, no transpiler: plain ES2020 in the browser, CommonJS 
 - Port `8765` (`PORT` env overrides), bound to `127.0.0.1` only.
 - Data directory is `%LOCALAPPDATA%\FMSuperScout\FM27` — taken from `LOCALAPPDATA` explicitly, not
   from `os.homedir()`, so a redirected profile resolves to the same folder the reader writes.
-- `APP_MODE` (`FMSS_APP=1`): a watchdog exits the server when no request arrived for 90 s;
+- `APP_MODE` (`FMMS_APP=1`, set by `FMMetaScout.exe` unless `/browser` is passed; the `.cmd`
+  launcher leaves it unset): a watchdog exits the server when no request arrived for 90 s;
   `POST /api/bye` (pagehide beacon) schedules exit after 2.5 s unless a heartbeat cancels it.
   The viewer heartbeats every 4 s and again on focus/visibility change.
 - Every request must carry a `localhost` / `127.0.0.1` `Host` header, and any `Origin` must be
@@ -81,7 +85,6 @@ Viewer call sites are in `app/app.js`.
 |---|---|---|---|
 | `/api/status` | GET | Newest `dump*.json` by mtime (name, time, size from the same stat) + parsed `status.json` + its mtime. Returns `dataDir, hasDump, dumpFile, dumpTime, dumpSize, appMode, reader, plugin` (`plugin` is a compatibility alias of `reader`). | `poll()`, `loadDump()`, fetch timeout, `initHeartbeat()` |
 | `/api/scan-config` | GET/POST | `{db: "men"|"women"|"both"}` in `scan-config.json`. Legacy `includeWomen:true` is read as `both`. The reader reads this file on every scan. | Settings → Database |
-| `/api/diagnostics` | GET | Raw `diagnostics.txt` (404 when absent). | `reportBug()` (first 12 lines, up to first blank line) |
 | `/api/heartbeat` | ANY | 204; resets the app-mode watchdog and cancels a pending exit. | every 4 s in app mode |
 | `/api/bye` | POST | 204; schedules exit in 2.5 s (reload sends a heartbeat). | `pagehide` beacon |
 | `/api/fmstatus` | GET | Direct `probe` result, wrapped with `known` / `readerInstalled`. | "New data" gate |
@@ -91,8 +94,7 @@ Viewer call sites are in `app/app.js`.
 | `/api/history` | POST | Delta-only merge into `history\<manager-slug>.json`; body limit 64 MB. | `postHistorySnapshot()` |
 | `/api/history/deltas` | GET | `?manager=` alone → `{dates, ref:null, p:{}}` (small probe). With `?since=` → per uid `[ca, pa, firstSeenIndex]`. | `loadHistDeltas()`, `refreshHistDeltas()` |
 | `/api/history/series` | GET | `?manager=&uid=` → `{dates, attrKeys, entries}` for one player. | development chart |
-| `/api/shortlist-fmf` | POST | Writes `<name>.fmf` into the FM27 shortlist folder (resolved from the shell-folder registry key, `FMSS_SHORTLIST_DIR` overrides). Name sanitised, ids deduped and range-checked, 409 unless `overwrite`. | "Export to FM27" |
-| `/api/version-check`, `/api/update-install`, `/api/update-status` | ANY | **410 before any handler**: automatic updates are disabled because upstream releases install the FM26 plugin. | `checkUpdate()` is also stubbed to `return null` |
+| `/api/shortlist-fmf` | POST | Writes `<name>.fmf` into the FM27 shortlist folder (resolved from the shell-folder registry key, `FMMS_SHORTLIST_DIR` overrides). Name sanitised, ids deduped and range-checked, 409 unless `overwrite`. | "Export to FM27" |
 | everything else | GET | Static files from `app\`, path-normalised, `..` stripped, `no-store`. | page load |
 
 ---
@@ -277,6 +279,17 @@ neither value exists in the dump. Ratings show as sortable staff columns (after 
 breakdown), a *Training* filter section (category + minimum stars, preset-aware) and a box in the
 staff profile. Full weight table and cross-check: `docs/fm27-staff-attributes.md` §6.
 
+The staff sidebar's **Staff list** dropdown (`f-stafflist`, `state.staffList`, persisted as
+`localStorage.fmss27_stafflist`) picks which column set the staff table shows after PA:
+*Training ratings* (the nine star columns above, default) or an attribute group from
+`STAFF_ATTR_GROUPS` — `coach` = Coaching + Mental, `knowledge` = Knowledge + Mental, `medical` =
+Medical + Mental. Attribute columns (`sa_<key>`, built by `staffListCols` / `staffCols`) are
+sortable on the raw 1–20 value, rendered in the FM attribute colours, sorted alphabetically by
+translated attribute name within each group (as in the profile) and show the full name in a
+header tooltip. Each list keeps its own column order, hidden set and column widths, because
+`modeKey()` returns `staff` for *Training ratings* (backwards compatible with existing saved
+column configs) and `staff_<list>` for the other three; `colCfg()`/`colW` are keyed on it.
+
 ### Notes and tags
 
 Personal scouting notes live in `localStorage.fmss27_notes`, keyed by FM uid — never on the dump
@@ -350,7 +363,7 @@ applied to FM27 data. Treat fees, interest and role scores as indicative.
 | `reader.log`, `diagnostics.txt` | Telemetry for support. |
 | `scan-config.json` | `{db}`; read by the reader on every scan. |
 | `history\<manager-slug>.json` | Delta-only history: `{manager, dates[], attrKeys[], players{uid:{date:[ca,pa,value,flatAttrs?]}}}`. 113.7 MB with dates from 2028-05-31 to 2030-03-02. |
-| browser localStorage | `fmss27_loadmark`, `fmss27_hist_at`, `fmss27_histperiod`, `fmss27_loads`, `fmss27_intake_seen`, `fmss27_cur`, `fmss27_lang`, `fmss27_wageper`, `fmss27_hidemeta`, `fmss27_hidecapa`, `fmss27_profmode`, `fmss27_fmf_name`, `fmss27_notes` (personal notes/tags per uid), `fmss27_recent` (last viewed profiles), `fmss27_tr_dual`, `fmss27_tr_time` (staff training simulation options), column/preset/shortlist state, `fmss27_updchk`, `fmss27_upd_dismiss`. |
+| browser localStorage | `fmss27_loadmark`, `fmss27_hist_at`, `fmss27_histperiod`, `fmss27_loads`, `fmss27_intake_seen`, `fmss27_cur`, `fmss27_lang`, `fmss27_wageper`, `fmss27_hidemeta`, `fmss27_hidecapa`, `fmss27_profmode`, `fmss27_fmf_name`, `fmss27_notes` (personal notes/tags per uid), `fmss27_recent` (last viewed profiles), `fmss27_tr_dual`, `fmss27_tr_time` (staff training simulation options), `fmss27_stafflist` (staff table list: `train` \| `coach` \| `knowledge` \| `medical`), column/preset/shortlist state, `fmss27_updchk`, `fmss27_upd_dismiss`. |
 | FM shortlists folder | `<name>.fmf` built from a byte template (`fmf.js`); the game is never modified in memory. |
 
 History rules (server side): a row is written only when CA/PA changed, the value moved by more
@@ -369,13 +382,13 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
 | Reader exe missing | `readerInstalled: false`, refresh 503 | Banner "Reader missing…" |
 | FM not running | `probe.running: false` | "Start FM and load your save first" |
 | Unsupported game build | reader refuses to write, status `error`; `probe` / `/api/fmstatus` report `supported: false` plus the found `productVersion` / `steamBuildId` | Reader's message in the red banner (it names only the *expected* pair) |
-| Request never picked up | 15 s timer, no `scanning`, unchanged `dumpTime` | "Not picked up" + troubleshooting link |
+| Request never picked up | 15 s timer, no `scanning`, unchanged `dumpTime` | "Not picked up" banner |
 | FM crashed mid-scan | `scanning` with status file older than 15 s | "Scan stalled" |
 | Half-written dump | stream parser `_complete === false` / no `meta.generated` | "Dump incomplete" |
-| Parse failure on a readable dump | exception with `hasDump` true | Error state: size, detail, Retry / New data / Report |
+| Parse failure on a readable dump | exception with `hasDump` true | Error state: size, detail, Retry / New data |
 | Tab killed by memory | `fmss27_loadmark` left set | Crash message: close FM, retry manually |
 | Server gone | fetch rejects | "Server gone" with restart hint |
-| Anything else | `/api/status`, `/api/diagnostics`, `reader.log` | Prefilled GitHub issue with environment and telemetry head |
+| Anything else | `/api/status`, `reader.log`, `diagnostics.txt` | Error state plus the data-dir paths from the README troubleshooting table |
 
 ---
 
@@ -385,15 +398,16 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
    !setupState.interopReady`, but the external reader's `probe` never returns those fields
    (`installed` / `running` / `supported` / `processId` / `gameDir` / `productVersion` /
    `steamBuildId` only). The BepInEx-era setup box can therefore not appear.
-2. **FM26-era copy fixed in user-facing text** (2026-12-21): the reader-missing message now says
-   "Re-extract FMSuperScout or rebuild it (see reader/README.md)" instead of `tools/setup-local.ps1`
-   (there is no `tools\` in the ZIP); `reportBug()` points at this fork's issue tracker
-   (`REPO_URL` = `Friel37/FMSuperScout`), names the `Reader:` version and cites the real data dir
-   `%LOCALAPPDATA%\FMSuperScout\FM27` (`diagnostics.txt`, `status.json`, `reader.log`) instead of
-   `BepInEx\LogOutput.log`; the "not picked up" help link points at this repo's README
-   troubleshooting section. Legacy `/api/setup` copy and some source comments still mention
-   BepInEx/F9. The `verWarn` fallback `supportedVersion` follows the current pin
-   (`27.2.1+2536568`).
+2. **FM26-era copy fixed in user-facing text**: the reader-missing message says
+   "Re-extract FMMetaScout or rebuild it (see reader/README.md)" instead of `tools/setup-local.ps1`
+   (there is no `tools\` in the ZIP); the data dir `%LOCALAPPDATA%\FMSuperScout\FM27` is cited
+   with its real file names (`diagnostics.txt`, `status.json`, `reader.log`) instead of
+   `BepInEx\LogOutput.log`. The in-app bug reporter (`reportBug()`) and the "not picked up"
+   README link were removed together with the update check, so the app has no outbound links.
+   Legacy `/api/setup` copy and some source comments still mention BepInEx/F9. The `verWarn`
+   fallback `supportedVersion` follows the current pin (`27.2.1+2536568`). The
+   `%LOCALAPPDATA%\FMSuperScout\FM27` folder name comes from the shipped reader binary
+   (`FMSuperScout.Reader.exe`) and is kept so existing data keeps loading.
 3. **Size profile**: 275 MB dump, 181k players × 49 attributes, 114 MB history file; the OOM
    marker path exists because a large save can kill the tab. History is bounded by date count
    (120), not by bytes.
@@ -401,6 +415,6 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
    — intentional, but a silent loss for free-agent scouting.
 5. **In-game date is estimated** in the observed dump (`gameDateSource: "estimated"`), so growth,
    intake and contract maths inherit that approximation.
-6. **Automatic updates are intentionally disabled**: the server answers 410 on the update routes
-   and `checkUpdate()` returns `null`. Update by replacing the folder.
+6. **No update mechanism**: there is no update check, version route or self-installer in the
+   server or the viewer. Update by replacing the folder.
 7. Fee, interest and role models are FM26-calibrated; see §7.

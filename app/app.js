@@ -1,6 +1,9 @@
-// FMSuperScout frontend — vanilla JS, gevirtualiseerde tabel voor 50k+ rijen.
+// FMMetaScout frontend — vanilla JS, gevirtualiseerde tabel voor 50k+ rijen.
 'use strict';
 const $ = id => document.getElementById(id);
+// Kleur uit het actieve thema (style.css) zodat canvas/SVG-tekeningen (spelerskaart,
+// spreidingsgrafiek) meelopen met de themakeuze in de instellingen.
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 const state = {
   mode: 'players',
@@ -11,6 +14,7 @@ const state = {
   cur: localStorage.getItem('fmss27_cur') || '£',
   wagePer: localStorage.getItem('fmss27_wageper') || 'w',   // salarisweergave: w(eek)/m(aand)/j(aar)
   lang: ['nl', 'en', 'fr', 'de'].includes(localStorage.getItem('fmss27_lang')) ? localStorage.getItem('fmss27_lang') : 'nl',
+  theme: localStorage.getItem('fmss27_theme') === 'light-mocha' ? 'light-mocha' : 'dark',   // thema: dark | light-mocha (style.css)
   showPot: false,
   highlightMeta: localStorage.getItem('fmss27_highlightmeta') === '1',   // meta-gewichten markeren in het profiel
   myTeam: 'all',   // teamchip bij "Mijn club": all | first | res | youth
@@ -32,6 +36,7 @@ const state = {
   hist: null,        // {dates, refIdx, map: Map<uid,[caRef,paRef,firstIdx]>} uit /api/history/deltas
   histPeriod: localStorage.getItem('fmss27_histperiod') || 'y1',
   bestXiFormation: '4-3-3',
+  staffList: localStorage.getItem('fmss27_stafflist') || 'train',   // stafkolommen: train | coach | knowledge | medical
 };
 
 const mercatoDismissed = new Set();
@@ -41,34 +46,30 @@ function jread(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); }
   catch { try { localStorage.removeItem(key); } catch { } return fallback; }
 }
-// Resten van het oude mijlpaal-nudgesysteem (25/500/2000 profielen), vervangen door het
-// seizoensrapport. Eenmalig opruimen zodat oude installs geen dode sleutels meeslepen.
-try { ['fmss27_donate', 'fmss27_donate_at', 'fmss27_days'].forEach(k => localStorage.removeItem(k)); } catch { }
+// Resten van het oude steun-/mijlpaal-nudgesysteem (donatie-tellers, seizoensrapport,
+// koffie-gloed). Eenmalig opruimen zodat oude installs geen dode sleutels meeslepen.
+try {
+  ['fmss27_donate', 'fmss27_donate_at', 'fmss27_days', 'fmss27_kofi_off', 'fmss27_supporter',
+    'fmss27_glow_at', 'fmss27_season', 'fmss27_season_at', 'fmss27_season_base', 'fmss27_season_n',
+    'fmss27_uses', 'fmss27_loads', 'fmss27_cards'].forEach(k => localStorage.removeItem(k));
+} catch { }
 // FM27 rekent intern in GBP en toont andere valuta met eigen vaste koersen (bevroren rond
 // de database-lock, medio 2025). €: gekalibreerd tegen in-game waarden (docs/value-model.md).
 // $: xe.com-koers uit diezelfde periode; verifieer tegen FM's eigen USD-weergave.
 const CUR_RATE = { '£': 1, '€': 1.16, '$': 1.35 };
-// App-versie: bij een release gelijk trekken met MyAppVersion in installer/FMSuperScout.iss.
+// App-versie: bij een release gelijk trekken met package.json en BUILD-INFO.json.
+const APP_NAME = 'FMMetaScout';
 const APP_VERSION = '1.5.0-fm27.2';
-const REPO_URL = 'https://github.com/Friel37/FMSuperScout';
 
 // ================= i18n =================
 const I18N = {
   nl: {
     players: 'Spelers', staff: 'Staf', shortlist: 'Shortlist', searchph: 'Zoek naam of club',
-    settings: 'Instellingen', langLabel: 'Taal', curLabel: 'Valuta',
+    settings: 'Instellingen', themeLabel: 'Thema', themeDark: 'Donker', themeMocha: 'Light Mocha', langLabel: 'Taal', curLabel: 'Valuta',
     showHidden: 'Verborgen stats tonen', showMeta: 'Meta-score tonen',
     profileMode: 'Spelersprofiel', profSide: 'Rechts', profPopup: 'Popup',
     devTitle: 'Ontwikkeling',
     cardBtnTip: 'Spelerskaart opslaan (PNG)', cardSaved: 'Kaart opgeslagen in Downloads',
-    donateBtn: 'Steun FMSuperScout',
-    seasonTitle: 'Dat was seizoen {s}',
-    seasonStatProfiles: '{n} profielen bekeken', seasonStatLoads: '{n}× de database geladen',
-    seasonStatCards: '{n} spelerskaarten gedeeld', seasonStatShort: '{n} op de shortlist',
-    seasonAsk: 'FMSuperScout deed het hele seizoen gratis mee. Een koffie is z\'n complete jaarsalaris.',
-    alreadyDonated: 'Al gedoneerd?', neverAsk: 'Vraag het niet meer',
-    supporterThanks: 'Dank je wel! Je hoort er niets meer over.',
-    donateCta: '☕ Trakteer', donateLater: 'Later',
     position: 'Positie', selectAllPos: 'Alle posities', clearPos: 'Geen positie', clear: 'wis', staffrole: 'Staf-rol', quality: 'Kwaliteit & leeftijd',
     age: 'Leeftijd', financial: 'Financieel', maxvalue: 'Max. waarde', maxfee: 'Max. vraagprijs', maxwage: 'Max. loon',
     esSetupTitle: 'Start Football Manager 27 eerst een keer',
@@ -92,13 +93,6 @@ const I18N = {
     exp6: '< 6 mnd', exp12: '< 1 jaar', free: 'Clubloos', myclub: 'Mijn club', contractF: 'Contract',
     advBtn: 'Attribuutfilter', advTitle: 'Filter op attributen', advSearch: 'Kies of typ een attribuut…',
     advAdd: '+ attribuut', advClear: 'Wissen', advDone: 'Klaar', advMin: 'min', advMax: 'max', advColAttr: 'Attribuut',
-    reportBug: 'Probleem melden…', esReportHint: 'Nieuwe data gedrukt maar geen data?', updateAvail: 'Update {v} beschikbaar',
-    updDl: 'Update downloaden… {pct}%', updVerify: 'Download controleren…',
-    updLaunch: 'Installer gestart. Volg de stappen; de app start daarna opnieuw.',
-    updErr: 'Updaten mislukt. Open de downloadpagina',
-    updCheckBtn: 'Zoek updates', updChecking: 'Zoeken…',
-    updNone: 'Je bent up-to-date (v{v})', updFound: 'Update {v} beschikbaar — zie de melding bovenin',
-    updCheckErr: 'Controleren mislukt. Ben je online?',
     onlyshortlist: 'Alleen shortlist', clearfilters: 'Filters wissen', fetch: 'Nieuwe data',
     nodata: 'Nog geen data geladen', exportcsv: 'Shortlist exporteren (CSV)',
     exportfm: 'Exporteren naar FM27', fmName: 'Naam van de shortlist in FM27:',
@@ -130,9 +124,8 @@ const I18N = {
     dumpError: 'Uitlezen mislukt', fmNotRunning: 'Start eerst Football Manager 27 en laad je save.',
     dumpIncomplete: 'De dump is onvolledig (FM27 was er waarschijnlijk nog mee bezig). Probeer het zo opnieuw.',
     reqNoPickup: 'FM27 pikt het verzoek niet op. Is je save geladen? Probeer anders Nieuwe data in de game, of herstart FM27.',
-    reqNoPickupMore: 'Blijft dit terugkomen? Lees de fix',
     scanStalled: 'De scan lijkt gestopt (is FM27 afgesloten of gecrasht?). Herstart FM27 en probeer opnieuw.',
-    serverGone: 'Geen verbinding met de lokale server. Sluit dit venster en start FMSuperScout opnieuw.',
+    serverGone: 'Geen verbinding met de lokale server. Sluit dit venster en start FMMetaScout opnieuw.',
     tag_free: 'clubloos', tag_listed: 'transferlijst', tag_loan: 'te huur', tag_rel: 'vrijgegeven', tag_nfs: 'niet te koop',
     colHint: 'Sleep om te verplaatsen · rechtsklik voor kolommen', colsTitle: 'Kolommen tonen', colsReset: 'Standaard herstellen',
     g_technical: 'Technisch', g_setpieces: 'Standaardsituaties', g_mental: 'Mentaal', g_physical: 'Fysiek', g_goalkeeping: 'Keepen',
@@ -146,11 +139,14 @@ const I18N = {
     tr_setp: 'Standaardsituaties – Totaal', tr_fit: 'Fitheid – Totaal', tr_gk: 'Keepen – Totaal',
     trc_atk_tac: 'Aanv. tact.', trc_atk_tec: 'Aanv. tech.', trc_pos_tac: 'Bezit tact.', trc_pos_tec: 'Bezit tech.',
     trc_def_tac: 'Verd. tact.', trc_def_tec: 'Verd. tech.', trc_setp: 'Standaard', trc_fit: 'Fitheid', trc_gk: 'Keepen',
+    staffList: 'Staf-lijst',
+    staffListTrain: 'Trainingsbeoordeling', staffListCoach: 'Coaching + Mentaal',
+    staffListKnowledge: 'Kennis + Mentaal', staffListMedical: 'Medisch + Mentaal',
     clearAll: 'alles wissen', chipSearch: 'Zoek',
     loading: 'Data laden…',
     parsing: 'Data verwerken…',
     esErrTitle: 'De dump kon niet geladen worden',
-    esErrBig: 'Er staat wél een dump op schijf, maar de app kon hem niet inlezen. Dit gebeurt vooral bij een heel grote save (veel competities geladen tegelijk). Meld het met de knop hieronder, dan kijken we ernaar.',
+    esErrBig: 'Er staat wél een dump op schijf, maar de app kon hem niet inlezen. Dit gebeurt vooral bij een heel grote save (veel competities geladen tegelijk). Sluit FM27 (de dump staat al op schijf) en probeer het opnieuw; helpt dat niet, maak dan een nieuwe dump met minder competities geladen.',
     esErrSize: 'Dump op schijf: {mb} MB',
     esErrReload: 'Opnieuw proberen',
     esErrCrash: 'De vorige laadpoging is vastgelopen, waarschijnlijk door te weinig vrij geheugen. Tip: sluit FM27 (de dump staat al op schijf, de game is niet nodig om te kijken) en klik daarna op Opnieuw proberen.',
@@ -214,8 +210,8 @@ const I18N = {
     trHint: 'Geschatte trainingssterren per categorie, berekend uit de stafattributen (FM27-formule): gewogen categorie-attributen (gewichten samen 3, max 60 punten) + Motiveren, Gezag en Vastberadenheid (max 40 punten). 90+ = 5.0★ en elke 10 punten minder = een halve ster minder.\n\nDe dump bevat geen sterren; dit is een berekening. Dubbele rol (×0.75) en werkdruk zijn simulatie-opties.',
     trBreakdown: 'Ruw {raw} = attributen {coaching} + DDM {ddm}',
     trEffective: 'Effectief {eff} (dubbele rol, werkdruk {time}%)',
-    verWarn: 'FM-versie {v} gedetecteerd; de uitlezing is geijkt op {s}.x. Data mogelijk onbetrouwbaar tot een update van FMSuperScout.',
-    verWarnOldDump: 'Deze data komt van een oudere FMSuperScout-plugin. Alles werkt, maar haal verse data op (Nieuwe data in FM27 met je save geladen) voor het beste resultaat.',
+    verWarn: 'FM-versie {v} gedetecteerd; de uitlezing is geijkt op {s}.x. Data mogelijk onbetrouwbaar tot een update van FMMetaScout.',
+    verWarnOldDump: 'Deze data komt van een oudere FMMetaScout-reader. Alles werkt, maar haal verse data op (Nieuwe data in FM27 met je save geladen) voor het beste resultaat.',
     bestXi: 'Beste XI', bestXiTitle: 'Beste XI & bank', xiBench: 'Mijn bank',
     mercatoBtn: 'Transferrapport', mercatoTitle: 'Transferrapport & verbeterdoelen',
     mercatoPriority: 'Transferrapport & prioritaire doelen',
@@ -241,19 +237,11 @@ const I18N = {
   },
   en: {
     players: 'Players', staff: 'Staff', shortlist: 'Shortlist', searchph: 'Search name or club',
-    settings: 'Settings', langLabel: 'Language', curLabel: 'Currency',
+    settings: 'Settings', themeLabel: 'Theme', themeDark: 'Dark', themeMocha: 'Light Mocha', langLabel: 'Language', curLabel: 'Currency',
     showHidden: 'Show hidden stats', showMeta: 'Show meta score',
     profileMode: 'Player profile', profSide: 'Right side', profPopup: 'Popup',
     devTitle: 'Development',
     cardBtnTip: 'Save player card (PNG)', cardSaved: 'Card saved to Downloads',
-    donateBtn: 'Support FMSuperScout',
-    seasonTitle: 'That was season {s}',
-    seasonStatProfiles: '{n} profiles viewed', seasonStatLoads: '{n} database loads',
-    seasonStatCards: '{n} player cards shared', seasonStatShort: '{n} shortlisted',
-    seasonAsk: 'FMSuperScout played the whole season for free. A coffee is its entire annual wage.',
-    alreadyDonated: 'Already donated?', neverAsk: 'Don\'t ask again',
-    supporterThanks: 'Thank you! You won\'t hear about this again.',
-    donateCta: '☕ Buy me a coffee', donateLater: 'Maybe later',
     position: 'Position', selectAllPos: 'All positions', clearPos: 'No positions', clear: 'clear', staffrole: 'Staff role', quality: 'Quality & age',
     age: 'Age', financial: 'Financial', maxvalue: 'Max. value', maxfee: 'Max. asking price', maxwage: 'Max. wage',
     esSetupTitle: 'Start Football Manager 27 once first',
@@ -277,13 +265,6 @@ const I18N = {
     exp6: '< 6 mo', exp12: '< 1 yr', free: 'Free agent', myclub: 'My club', contractF: 'Contract',
     advBtn: 'Attribute filter', advTitle: 'Filter on attributes', advSearch: 'Pick or type an attribute…',
     advAdd: '+ attribute', advClear: 'Clear', advDone: 'Done', advMin: 'min', advMax: 'max', advColAttr: 'Attribute',
-    reportBug: 'Report a problem…', esReportHint: 'Pressed New data but no data?', updateAvail: 'Update {v} available',
-    updDl: 'Downloading update… {pct}%', updVerify: 'Verifying download…',
-    updLaunch: 'Installer started. Follow the steps; the app restarts afterwards.',
-    updErr: 'Update failed. Open the download page',
-    updCheckBtn: 'Check for updates', updChecking: 'Checking…',
-    updNone: "You're up to date (v{v})", updFound: 'Update {v} available — see the notice up top',
-    updCheckErr: 'Check failed. Are you online?',
     onlyshortlist: 'Shortlist only', clearfilters: 'Clear filters', fetch: 'New data',
     nodata: 'No data loaded yet', exportcsv: 'Export shortlist (CSV)',
     exportfm: 'Export to FM27', fmName: 'Shortlist name in FM27:',
@@ -315,9 +296,8 @@ const I18N = {
     dumpError: 'Read failed', fmNotRunning: 'Start Football Manager 27 and load your save first.',
     dumpIncomplete: 'The dump is incomplete (FM27 was probably still writing it). Try again in a moment.',
     reqNoPickup: 'FM27 is not picking up the request. Is your save loaded? Try New data in the game, or restart FM27.',
-    reqNoPickupMore: 'Keeps coming back? Read the fix',
     scanStalled: 'The scan appears to have stopped (was FM27 closed, or did it crash?). Restart FM27 and try again.',
-    serverGone: 'Lost connection to the local server. Close this window and start FMSuperScout again.',
+    serverGone: 'Lost connection to the local server. Close this window and start FMMetaScout again.',
     tag_free: 'free', tag_listed: 'listed', tag_loan: 'for loan', tag_rel: 'released', tag_nfs: 'not for sale',
     colHint: 'Drag to reorder · right-click for columns', colsTitle: 'Show columns', colsReset: 'Reset to default',
     g_technical: 'Technical', g_setpieces: 'Set Pieces', g_mental: 'Mental', g_physical: 'Physical', g_goalkeeping: 'Goalkeeping',
@@ -331,11 +311,14 @@ const I18N = {
     tr_setp: 'Set Pieces – Overall', tr_fit: 'Fitness – Overall', tr_gk: 'Goalkeeping – Overall',
     trc_atk_tac: 'Att. tactical', trc_atk_tec: 'Att. technical', trc_pos_tac: 'Poss. tactical', trc_pos_tec: 'Poss. technical',
     trc_def_tac: 'Def. tactical', trc_def_tec: 'Def. technical', trc_setp: 'Set pieces', trc_fit: 'Fitness', trc_gk: 'Goalkeeping',
+    staffList: 'Staff list',
+    staffListTrain: 'Training ratings', staffListCoach: 'Coaching + Mental',
+    staffListKnowledge: 'Knowledge + Mental', staffListMedical: 'Medical + Mental',
     clearAll: 'clear all', chipSearch: 'Search',
     loading: 'Loading data…',
     parsing: 'Processing data…',
     esErrTitle: 'The dump could not be loaded',
-    esErrBig: 'There is a dump on disk, but the app could not read it. This mostly happens with a very large save (many leagues loaded at once). Report it with the button below and we will look into it.',
+    esErrBig: 'There is a dump on disk, but the app could not read it. This mostly happens with a very large save (many leagues loaded at once). Close FM27 (the dump is already on disk) and try again; if that does not help, fetch a new dump with fewer leagues loaded.',
     esErrSize: 'Dump on disk: {mb} MB',
     esErrReload: 'Try again',
     esErrCrash: 'The previous load attempt crashed, most likely because the system ran out of free memory. Tip: close FM27 (the dump is already on disk, the game is not needed for viewing), then click Try again.',
@@ -399,8 +382,8 @@ const I18N = {
     trHint: 'Estimated training stars per category, computed from the staff attributes (FM27 formula): weighted category attributes (weights total 3, max 60 points) + Motivating, Authority and Determination (max 40 points). 90+ = 5.0★ and every 10 points less = half a star less.\n\nThe dump carries no stars; this is a calculation. Dual role (×0.75) and workload are simulation options.',
     trBreakdown: 'Raw {raw} = attributes {coaching} + DDM {ddm}',
     trEffective: 'Effective {eff} (dual role, workload {time}%)',
-    verWarn: 'FM version {v} detected; memory reading is calibrated for {s}.x. Data may be unreliable until FMSuperScout is updated.',
-    verWarnOldDump: 'This data was made by an older FMSuperScout plugin. Everything works, but fetch fresh data (New data in FM27 with your save loaded) for the best results.',
+    verWarn: 'FM version {v} detected; memory reading is calibrated for {s}.x. Data may be unreliable until FMMetaScout is updated.',
+    verWarnOldDump: 'This data was made by an older FMMetaScout reader. Everything works, but fetch fresh data (New data in FM27 with your save loaded) for the best results.',
     bestXi: 'Best XI', bestXiTitle: 'Best XI & bench', xiBench: 'My bench',
     mercatoBtn: 'Transfer report', mercatoTitle: 'Transfer report & improvement targets',
     mercatoPriority: 'Transfer report & priority targets',
@@ -426,19 +409,11 @@ const I18N = {
   },
   fr: {
     players: 'Joueurs', staff: 'Staff', shortlist: 'Shortlist', searchph: 'Nom ou club…',
-    settings: 'Paramètres', langLabel: 'Langue', curLabel: 'Devise',
+    settings: 'Paramètres', themeLabel: 'Thème', themeDark: 'Sombre', themeMocha: 'Light Mocha', langLabel: 'Langue', curLabel: 'Devise',
     showHidden: 'Afficher les stats cachées', showMeta: 'Afficher le score méta',
     profileMode: 'Profil du joueur', profSide: 'À droite', profPopup: 'Popup',
     devTitle: 'Progression',
     cardBtnTip: 'Enregistrer la carte du joueur (PNG)', cardSaved: 'Carte enregistrée dans Téléchargements',
-    donateBtn: 'Soutenir FMSuperScout',
-    seasonTitle: 'C\'était la saison {s}',
-    seasonStatProfiles: '{n} profils consultés', seasonStatLoads: '{n} chargements de la base',
-    seasonStatCards: '{n} cartes partagées', seasonStatShort: '{n} sur la shortlist',
-    seasonAsk: 'FMSuperScout a bossé toute la saison gratuitement. Un café, c\'est son salaire annuel.',
-    alreadyDonated: 'Déjà donné ?', neverAsk: 'Ne plus demander',
-    supporterThanks: 'Merci ! Vous n\'en entendrez plus parler.',
-    donateCta: '☕ Offrir un café', donateLater: 'Plus tard',
     position: 'Poste', selectAllPos: 'Tous les postes', clearPos: 'Aucun poste', clear: 'effacer', staffrole: 'Rôle du staff', quality: 'Qualité et âge',
     age: 'Âge', financial: 'Finances', maxvalue: 'Valeur max.', maxfee: 'Prix demandé max.', maxwage: 'Salaire max.',
     esSetupTitle: 'Lancez d\'abord Football Manager 27 une fois',
@@ -462,13 +437,6 @@ const I18N = {
     exp6: '< 6 mois', exp12: '< 1 an', free: 'Libre', myclub: 'Mon club', contractF: 'Contrat',
     advBtn: 'Filtre d\'attributs', advTitle: 'Filtrer par attributs', advSearch: 'Choisissez ou tapez un attribut…',
     advAdd: '+ attribut', advClear: 'Effacer', advDone: 'OK', advMin: 'min', advMax: 'max', advColAttr: 'Attribut',
-    reportBug: 'Signaler un problème…', esReportHint: 'Nouvelles données pressé mais pas de données ?', updateAvail: 'Mise à jour {v} disponible',
-    updDl: 'Téléchargement… {pct}%', updVerify: 'Vérification du téléchargement…',
-    updLaunch: 'Installateur lancé. Suivez les étapes ; l\'app redémarre ensuite.',
-    updErr: 'Échec de la mise à jour. Ouvrir la page de téléchargement',
-    updCheckBtn: 'Rechercher des mises à jour', updChecking: 'Recherche…',
-    updNone: 'Vous êtes à jour (v{v})', updFound: 'Mise à jour {v} disponible, voir la notification en haut',
-    updCheckErr: 'Vérification impossible. Êtes-vous en ligne ?',
     onlyshortlist: 'Shortlist uniquement', clearfilters: 'Effacer les filtres', fetch: 'Nouvelles données',
     nodata: 'Aucune donnée chargée', exportcsv: 'Exporter la shortlist (CSV)',
     exportfm: 'Exporter vers FM27', fmName: 'Nom de la shortlist dans FM27 :',
@@ -500,9 +468,8 @@ const I18N = {
     dumpError: 'Échec de la lecture', fmNotRunning: 'Lancez d\'abord Football Manager 27 et chargez votre sauvegarde.',
     dumpIncomplete: 'Le dump est incomplet (FM27 était sans doute encore occupé). Réessayez dans un instant.',
     reqNoPickup: 'FM27 ne reçoit pas la demande. Sauvegarde chargée ? Essayez Nouvelles données dans le jeu, ou relancez FM27.',
-    reqNoPickupMore: 'Ça revient sans cesse ? Lisez le correctif',
     scanStalled: 'Le scan semble arrêté (FM27 fermé ou planté ?). Relancez FM27 et réessayez.',
-    serverGone: 'Pas de connexion au serveur local. Fermez cette fenêtre et relancez FMSuperScout.',
+    serverGone: 'Pas de connexion au serveur local. Fermez cette fenêtre et relancez FMMetaScout.',
     tag_free: 'libre', tag_listed: 'transférable', tag_loan: 'à prêter', tag_rel: 'libéré', tag_nfs: 'pas à vendre',
     colHint: 'Glissez pour déplacer · clic droit pour les colonnes', colsTitle: 'Colonnes affichées', colsReset: 'Rétablir par défaut',
     g_technical: 'Technique', g_setpieces: 'Coups de pied arrêtés', g_mental: 'Mental', g_physical: 'Physique', g_goalkeeping: 'Gardien',
@@ -516,11 +483,14 @@ const I18N = {
     tr_setp: 'Coups de pied arrêtés – Global', tr_fit: 'Physique – Global', tr_gk: 'Gardiens – Global',
     trc_atk_tac: 'Att. tactique', trc_atk_tec: 'Att. technique', trc_pos_tac: 'Poss. tactique', trc_pos_tec: 'Poss. technique',
     trc_def_tac: 'Déf. tactique', trc_def_tec: 'Déf. technique', trc_setp: 'Coups arrêtés', trc_fit: 'Physique', trc_gk: 'Gardiens',
+    staffList: 'Liste staff',
+    staffListTrain: 'Notes d\'entraînement', staffListCoach: 'Coaching + Mental',
+    staffListKnowledge: 'Connaissances + Mental', staffListMedical: 'Médical + Mental',
     clearAll: 'tout effacer', chipSearch: 'Rechercher',
     loading: 'Chargement…',
     parsing: 'Traitement…',
     esErrTitle: 'Impossible de charger le dump',
-    esErrBig: 'Un dump existe sur le disque, mais l\'app n\'a pas pu le lire. Cela arrive surtout avec une très grosse sauvegarde (beaucoup de championnats chargés). Signalez-le avec le bouton ci-dessous.',
+    esErrBig: 'Un dump existe sur le disque, mais l\'app n\'a pas pu le lire. Cela arrive surtout avec une très grosse sauvegarde (beaucoup de championnats chargés). Fermez FM27 (le dump est déjà sur le disque) et réessayez ; si cela échoue encore, faites un nouveau dump avec moins de championnats chargés.',
     esErrSize: 'Dump sur disque : {mb} Mo',
     esErrReload: 'Réessayer',
     esErrCrash: 'Le chargement précédent a échoué, probablement par manque de mémoire. Astuce : fermez FM27 (le dump est déjà sur le disque) puis cliquez sur Réessayer.',
@@ -584,8 +554,8 @@ const I18N = {
     trHint: 'Étoiles d\'entraînement estimées par catégorie, calculées à partir des attributs du staff (formule FM27) : attributs de catégorie pondérés (poids total 3, max 60 points) + Motivation, Autorité et Détermination (max 40 points). 90+ = 5.0★ et 10 points de moins = une demi-étoile de moins.\n\nLe dump ne contient pas d\'étoiles ; ceci est un calcul. Le double rôle (×0,75) et la charge de travail sont des options de simulation.',
     trBreakdown: 'Brut {raw} = attributs {coaching} + DDM {ddm}',
     trEffective: 'Effectif {eff} (double rôle, charge {time} %)',
-    verWarn: 'Version FM {v} détectée ; la lecture est calibrée pour {s}.x. Données possiblement peu fiables avant une mise à jour de FMSuperScout.',
-    verWarnOldDump: 'Ces données viennent d\'un plugin FMSuperScout plus ancien. Tout fonctionne, mais rechargez des données fraîches (Nouvelles données dans FM27, sauvegarde chargée) pour un meilleur résultat.',
+    verWarn: 'Version FM {v} détectée ; la lecture est calibrée pour {s}.x. Données possiblement peu fiables avant une mise à jour de FMMetaScout.',
+    verWarnOldDump: 'Ces données viennent d\'un lecteur FMMetaScout plus ancien. Tout fonctionne, mais rechargez des données fraîches (Nouvelles données dans FM27, sauvegarde chargée) pour un meilleur résultat.',
     bestXi: 'Meilleur XI', bestXiTitle: 'Meilleur XI & banc', xiBench: 'Mon banc',
     mercatoBtn: 'Rapport mercato', mercatoTitle: 'Rapport mercato & cibles d\'amélioration',
     mercatoPriority: 'Rapport mercato & cibles prioritaires',
@@ -611,19 +581,11 @@ const I18N = {
   },
   de: {
     players: 'Spieler', staff: 'Mitarbeiter', shortlist: 'Shortlist', searchph: 'Name oder Verein…',
-    settings: 'Einstellungen', langLabel: 'Sprache', curLabel: 'Währung',
+    settings: 'Einstellungen', themeLabel: 'Design', themeDark: 'Dunkel', themeMocha: 'Light Mocha', langLabel: 'Sprache', curLabel: 'Währung',
     showHidden: 'Versteckte Werte anzeigen', showMeta: 'Meta-Score anzeigen',
     profileMode: 'Spielerprofil', profSide: 'Rechts', profPopup: 'Popup',
     devTitle: 'Entwicklung',
     cardBtnTip: 'Spielerkarte speichern (PNG)', cardSaved: 'Karte in Downloads gespeichert',
-    donateBtn: 'FMSuperScout unterstützen',
-    seasonTitle: 'Das war Saison {s}',
-    seasonStatProfiles: '{n} Profile angesehen', seasonStatLoads: '{n}× Datenbank geladen',
-    seasonStatCards: '{n} Spielerkarten geteilt', seasonStatShort: '{n} auf der Shortlist',
-    seasonAsk: 'FMSuperScout hat die ganze Saison gratis mitgearbeitet. Ein Kaffee ist sein komplettes Jahresgehalt.',
-    alreadyDonated: 'Schon gespendet?', neverAsk: 'Nicht mehr fragen',
-    supporterThanks: 'Danke! Du hörst nichts mehr davon.',
-    donateCta: '☕ Kaffee spendieren', donateLater: 'Später',
     position: 'Position', selectAllPos: 'Alle Positionen', clearPos: 'Keine Position', clear: 'leeren', staffrole: 'Mitarbeiterrolle', quality: 'Qualität & Alter',
     age: 'Alter', financial: 'Finanzen', maxvalue: 'Max. Wert', maxfee: 'Max. Forderung', maxwage: 'Max. Gehalt',
     esSetupTitle: 'Starte Football Manager 27 zuerst einmal',
@@ -647,13 +609,6 @@ const I18N = {
     exp6: '< 6 Mon.', exp12: '< 1 Jahr', free: 'Vereinslos', myclub: 'Mein Verein', contractF: 'Vertrag',
     advBtn: 'Attributfilter', advTitle: 'Nach Attributen filtern', advSearch: 'Attribut wählen oder tippen…',
     advAdd: '+ Attribut', advClear: 'Leeren', advDone: 'Fertig', advMin: 'min', advMax: 'max', advColAttr: 'Attribut',
-    reportBug: 'Problem melden…', esReportHint: 'Neue Daten gedrückt, aber keine Daten?', updateAvail: 'Update {v} verfügbar',
-    updDl: 'Update wird geladen… {pct}%', updVerify: 'Download wird geprüft…',
-    updLaunch: 'Installer gestartet. Folge den Schritten; die App startet danach neu.',
-    updErr: 'Update fehlgeschlagen. Downloadseite öffnen',
-    updCheckBtn: 'Nach Updates suchen', updChecking: 'Suche…',
-    updNone: 'Du bist aktuell (v{v})', updFound: 'Update {v} verfügbar, siehe Hinweis oben',
-    updCheckErr: 'Prüfung fehlgeschlagen. Bist du online?',
     onlyshortlist: 'Nur Shortlist', clearfilters: 'Filter leeren', fetch: 'Neue Daten',
     nodata: 'Noch keine Daten geladen', exportcsv: 'Shortlist exportieren (CSV)',
     exportfm: 'Nach FM27 exportieren', fmName: 'Name der Shortlist in FM27:',
@@ -685,9 +640,8 @@ const I18N = {
     dumpError: 'Auslesen fehlgeschlagen', fmNotRunning: 'Starte zuerst Football Manager 27 und lade deinen Spielstand.',
     dumpIncomplete: 'Der Dump ist unvollständig (FM27 war vermutlich noch beschäftigt). Versuche es gleich noch einmal.',
     reqNoPickup: 'FM27 nimmt die Anfrage nicht an. Spielstand geladen? Versuche Neue Daten im Spiel oder starte FM27 neu.',
-    reqNoPickupMore: 'Kommt das immer wieder? Lies den Fix',
     scanStalled: 'Der Scan scheint gestoppt (FM27 beendet oder abgestürzt?). Starte FM27 neu und versuche es erneut.',
-    serverGone: 'Keine Verbindung zum lokalen Server. Schließe dieses Fenster und starte FMSuperScout neu.',
+    serverGone: 'Keine Verbindung zum lokalen Server. Schließe dieses Fenster und starte FMMetaScout neu.',
     tag_free: 'vereinslos', tag_listed: 'Transferliste', tag_loan: 'zu verleihen', tag_rel: 'freigestellt', tag_nfs: 'unverkäuflich',
     colHint: 'Ziehen zum Verschieben · Rechtsklick für Spalten', colsTitle: 'Spalten anzeigen', colsReset: 'Standard wiederherstellen',
     g_technical: 'Technik', g_setpieces: 'Standards', g_mental: 'Mental', g_physical: 'Physis', g_goalkeeping: 'Torwart',
@@ -701,11 +655,14 @@ const I18N = {
     tr_setp: 'Standards – Gesamt', tr_fit: 'Fitness – Gesamt', tr_gk: 'Torwart – Gesamt',
     trc_atk_tac: 'Angriff takt.', trc_atk_tec: 'Angriff tech.', trc_pos_tac: 'Ballbes. takt.', trc_pos_tec: 'Ballbes. tech.',
     trc_def_tac: 'Abwehr takt.', trc_def_tec: 'Abwehr tech.', trc_setp: 'Standards', trc_fit: 'Fitness', trc_gk: 'Torwart',
+    staffList: 'Mitarbeiterliste',
+    staffListTrain: 'Trainingsbewertungen', staffListCoach: 'Coaching + Mental',
+    staffListKnowledge: 'Wissen + Mental', staffListMedical: 'Medizin + Mental',
     clearAll: 'alles leeren', chipSearch: 'Suchen',
     loading: 'Daten werden geladen…',
     parsing: 'Daten werden verarbeitet…',
     esErrTitle: 'Der Dump konnte nicht geladen werden',
-    esErrBig: 'Auf der Festplatte liegt ein Dump, aber die App konnte ihn nicht lesen. Das passiert vor allem bei sehr großen Spielständen (viele Ligen gleichzeitig geladen). Melde es mit dem Button unten.',
+    esErrBig: 'Auf der Festplatte liegt ein Dump, aber die App konnte ihn nicht lesen. Das passiert vor allem bei sehr großen Spielständen (viele Ligen gleichzeitig geladen). Schließe FM27 (der Dump liegt schon auf der Festplatte) und versuche es erneut; hilft das nicht, hole einen neuen Dump mit weniger geladenen Ligen.',
     esErrSize: 'Dump auf Festplatte: {mb} MB',
     esErrReload: 'Erneut versuchen',
     esErrCrash: 'Der letzte Ladeversuch ist hängen geblieben, vermutlich wegen zu wenig freiem Speicher. Tipp: Schließe FM27 (der Dump liegt schon auf der Festplatte) und klicke dann auf Erneut versuchen.',
@@ -769,8 +726,8 @@ const I18N = {
     trHint: 'Geschätzte Trainingssterne je Kategorie, berechnet aus den Mitarbeiterattributen (FM27-Formel): gewichtete Kategorieattribute (Gewichte zusammen 3, max. 60 Punkte) + Motivation, Autorität und Entschlossenheit (max. 40 Punkte). 90+ = 5.0★ und je 10 Punkte weniger = einen halben Stern weniger.\n\nDer Dump enthält keine Sterne; dies ist eine Berechnung. Doppelrolle (×0,75) und Arbeitspensum sind Simulationsoptionen.',
     trBreakdown: 'Roh {raw} = Attribute {coaching} + DDM {ddm}',
     trEffective: 'Effektiv {eff} (Doppelrolle, Arbeitspensum {time}%)',
-    verWarn: 'FM-Version {v} erkannt; das Auslesen ist auf {s}.x geeicht. Daten bis zu einem FMSuperScout-Update möglicherweise unzuverlässig.',
-    verWarnOldDump: 'Diese Daten stammen von einem älteren FMSuperScout-Plugin. Alles funktioniert, aber hole frische Daten (Neue Daten in FM27 mit geladenem Spielstand) für das beste Ergebnis.',
+    verWarn: 'FM-Version {v} erkannt; das Auslesen ist auf {s}.x geeicht. Daten bis zu einem FMMetaScout-Update möglicherweise unzuverlässig.',
+    verWarnOldDump: 'Diese Daten stammen von einem älteren FMMetaScout-Reader. Alles funktioniert, aber hole frische Daten (Neue Daten in FM27 mit geladenem Spielstand) für das beste Ergebnis.',
     bestXi: 'Beste XI', bestXiTitle: 'Beste XI & Bank', xiBench: 'Meine Bank',
     mercatoBtn: 'Transferbericht', mercatoTitle: 'Transferbericht & Verbesserungsziele',
     mercatoPriority: 'Transferbericht & Prioritätsziele',
@@ -804,7 +761,6 @@ const uiLocale = () => LOCALES[state.lang] || 'en-GB';
 
 // ================= SVG-iconen =================
 // Eén stijl (stroke, currentColor) die aansluit bij de bestaande UI-iconen; geen emoji.
-// Uitzondering: het koffie-icoon (☕) blijft bewust een emoji.
 const ICON_PATHS = {
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
   x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -1109,8 +1065,16 @@ const isEu = p => { const r = natRec(p); return r ? r[4] === 1 : (p.nat || []).s
 // Alles hieronder leest uit één bron: state.hist, opgehaald bij het laden van een dump.
 // Daarop draaien de groeikolom, het groeifilter, "alleen nieuwe spelers" en de intakebalk.
 //
-// Peildatum uit de gekozen periode. De grens van "dit seizoen" is 1 juli, net als bij het
-// seizoensrapport. Valt de peildatum vóór de eerste momentopname, dan wordt het stilzwijgend
+// Seizoensjaar: 1 juli is de grens, zoals in het echte voetbal. 10-07-2029 → seizoen
+// 2029/30 is net begonnen. Zonder exacte datum valt het terug op het afgeleide
+// seizoensjaar uit de dump (zelfde grens, want dat ís een seizoensjaar).
+function seasonYearOf() {
+  const ds = state.meta.gameDate;
+  if (ds) { const d = parseGameDate(ds); if (!isNaN(d)) return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; }
+  return state.meta.gameYear || 0;
+}
+// Peildatum uit de gekozen periode. De grens van "dit seizoen" is 1 juli, net als in het
+// spel. Valt de peildatum vóór de eerste momentopname, dan wordt het stilzwijgend
 // de vroegste datum die we hebben: liever "sinds we meten" dan een lege kolom.
 const HIST_PERIODS = ['last', 'm6', 'y1', 'season', 'all'];
 function histRefDate() {
@@ -1244,7 +1208,7 @@ function renderIntakeBar() {
     ? `<span class="ib-best">${tf('intakeBest', { p: `${escHtml(info.best.name)}, ${getAge(info.best)}, ${escHtml(info.best.club || '?')}` })} · PA ${info.best.pa}</span>` : '';
   bar.innerHTML = `${icon('ball', 14)}<span class="ib-txt">${escHtml(tf('intakeTitle', { n: info.n.toLocaleString(uiLocale()) }))}</span>${best}
     <button class="ib-go">${t('intakeShow')}</button>
-    <button class="ib-x" title="${t('donateLater')}">${icon('x', 12)}</button>`;
+    <button class="ib-x" title="${t('closeBtn')}">${icon('x', 12)}</button>`;
   bar.classList.remove('hidden');
   const dismiss = () => { try { localStorage.setItem('fmss27_intake_seen', key); } catch { } bar.classList.add('hidden'); };
   bar.querySelector('.ib-x').onclick = dismiss;
@@ -1410,27 +1374,68 @@ const PLAYER_COLS = [
   { key: 'height', label: 'height', num: true, get: p => p.height, fmt: v => v ? v + ' cm' : '–', defHidden: true, w: 70 },
   { key: 'foot', label: 'foot', get: p => footLabel(p), defHidden: true, w: 75 },
 ];
-const STAFF_COLS = [
-  { key: 'sl', label: '★', star: true, w: 34 },
-  { key: 'name', label: 'c_name', get: p => p.name, name: true, w: 180 },
-  { key: 'age', label: 'c_age', num: true, get: p => getAge(p), w: 50 },
-  { key: 'job', label: 'c_role', get: p => jobLabel(p), w: 150 },
-  { key: 'note', label: 'c_note', get: p => noteOf(p).t || '', render: p => noteCell(p), defHidden: true, w: 190 },
-  { key: 'club', label: 'c_club', get: p => p.club || '', render: p => clubCell(p), w: 175 },
-  { key: 'nat', label: 'c_nat', get: p => natsLabel(p), render: p => natCell(p), w: 115 },
-  { key: 'ca', label: 'CA', num: true, get: p => p.ca, render: p => qHtml(p.ca), w: 56 },
-  { key: 'pa', label: 'PA', num: true, get: p => p.pa, render: p => qHtml(p.pa), w: 56 },
-  // Trainingssterren per FM27-categorie (berekend uit de stafattributen, zie
-  // TRAINING_CATEGORIES): sorteerbaar op de effectieve ruwe score, getoond als halve sterren.
-  ...TRAINING_CATEGORIES.map((c, i) => ({
-    key: 'tr_' + c.id, label: 'trc_' + c.id, num: true, help: i === 0 ? 'trHint' : undefined,
-    get: trainingColGet(c.id), render: trainingColRender(c.id), w: 78,
-  })),
-  { key: 'wage', label: 'c_wage', num: true, get: p => p.wage, fmt: fmtWage, w: 100 },
-  { key: 'expires', label: 'c_expires', get: p => p.expires, fmt: fmtDate, tdCls: p => expiresHtml(p).cls, w: 110 },
-  { key: 'clubRep', label: 'c_clubrep', num: true, get: p => p.clubRep || 0, defHidden: true, w: 85 },
-  { key: 'worldRep', label: 'c_worldrep', num: true, get: p => p.worldRep || 0, defHidden: true, w: 85 },
-];
+// ---------- staftabel: kolomsets per gekozen lijst ----------
+// De stafweergave laat je in de zijbalk kiezen welke lijst de tabel toont (f-stafflist):
+// de trainingsbeoordelingen (standaard) of een attribuutgroep uit het FM27-stafprofiel,
+// steeds samen met de mentale attributen. De groepen komen uit STAFF_ATTR_GROUPS, zodat de
+// indeling gelijk blijft aan het stafprofiel en docs/fm27-staff-attributes.md.
+const STAFF_LIST_IDS = ['train', 'coach', 'knowledge', 'medical'];
+const staffListKey = () => STAFF_LIST_IDS.includes(state.staffList) ? state.staffList : 'train';
+// Lijst → indexen in STAFF_ATTR_GROUPS (0 coaching, 1 mentaal, 2 kennis, 3 medisch).
+const STAFF_LIST_GROUPS = { coach: [0, 1], knowledge: [2, 1], medical: [3, 1] };
+// Attribuutkolom: sorteerbaar op de ruwe waarde (1-20), getoond in de FM-attribuutkleuren.
+const staffAttrCol = k => ({
+  key: 'sa_' + k, label: staffAttrName(k), attr: k, num: true, w: 116,
+  get: p => {
+    const v = p.staffAttrs ? p.staffAttrs[k] : null;
+    return v != null && v > 0 ? v : null;
+  },
+  render: p => {
+    const v = p.staffAttrs ? p.staffAttrs[k] : null;
+    return v == null || v <= 0 ? '<span class="dim">–</span>' : `<span class="v ${attrClass(v)}">${v}</span>`;
+  },
+});
+function staffListCols() {
+  const id = staffListKey();
+  if (id === 'train') {
+    // Trainingssterren per FM27-categorie (berekend uit de stafattributen, zie
+    // TRAINING_CATEGORIES): sorteerbaar op de effectieve ruwe score, getoond als halve sterren.
+    return TRAINING_CATEGORIES.map((c, i) => ({
+      key: 'tr_' + c.id, label: 'trc_' + c.id, num: true, help: i === 0 ? 'trHint' : undefined,
+      get: trainingColGet(c.id), render: trainingColRender(c.id), w: 78,
+    }));
+  }
+  // Binnen een groep alfabetisch op de vertaalde attribuutnaam, net als FM en het profiel.
+  return (STAFF_LIST_GROUPS[id] || []).flatMap(gi =>
+    [...STAFF_ATTR_GROUPS[gi][1]]
+      .sort((a, b) => staffAttrName(a).localeCompare(staffAttrName(b), state.lang))
+      .map(staffAttrCol));
+}
+// De staftabel = vaste kolommen met daartussen de kolommen van de gekozen lijst. Gememoiseerd
+// op (lijst, taal), want renderVisible vraagt de kolommen bij elke scrollframe op.
+let staffColsCache = { key: '', cols: null };
+function staffCols() {
+  const key = staffListKey() + '|' + state.lang;
+  if (staffColsCache.key === key) return staffColsCache.cols;
+  const cols = [
+    { key: 'sl', label: '★', star: true, w: 34 },
+    { key: 'name', label: 'c_name', get: p => p.name, name: true, w: 180 },
+    { key: 'age', label: 'c_age', num: true, get: p => getAge(p), w: 50 },
+    { key: 'job', label: 'c_role', get: p => jobLabel(p), w: 150 },
+    { key: 'note', label: 'c_note', get: p => noteOf(p).t || '', render: p => noteCell(p), defHidden: true, w: 190 },
+    { key: 'club', label: 'c_club', get: p => p.club || '', render: p => clubCell(p), w: 175 },
+    { key: 'nat', label: 'c_nat', get: p => natsLabel(p), render: p => natCell(p), w: 115 },
+    { key: 'ca', label: 'CA', num: true, get: p => p.ca, render: p => qHtml(p.ca), w: 56 },
+    { key: 'pa', label: 'PA', num: true, get: p => p.pa, render: p => qHtml(p.pa), w: 56 },
+    ...staffListCols(),
+    { key: 'wage', label: 'c_wage', num: true, get: p => p.wage, fmt: fmtWage, w: 100 },
+    { key: 'expires', label: 'c_expires', get: p => p.expires, fmt: fmtDate, tdCls: p => expiresHtml(p).cls, w: 110 },
+    { key: 'clubRep', label: 'c_clubrep', num: true, get: p => p.clubRep || 0, defHidden: true, w: 85 },
+    { key: 'worldRep', label: 'c_worldrep', num: true, get: p => p.worldRep || 0, defHidden: true, w: 85 },
+  ];
+  staffColsCache = { key, cols };
+  return cols;
+}
 
 // ---------- geschatte marktwaarde (GBP) ----------
 // Gekalibreerd op ~45 spelers met een échte FM-waarde (dump + in-game screenshots, laag/mid/top).
@@ -1551,8 +1556,8 @@ function feeMultiplier(p) {
   // IJking 14-07 (55 spelers, Telstar t/m Mbappé, tools/value-calib.js): FM's getoonde
   // transferwaarde-bandbreedte omsluit ons waardeveld vrijwel altijd binnen ~±15%, en
   // kopen blijkt rond die band te kunnen. v1 stapelde premies tot ×2,4 — veel te hoog.
-  // De signalen blijven, maar gematigd; échte "betaald vs. waarde"-datapoints van mavarobli
-  // kunnen dit verder aanscherpen.
+  // De signalen blijven, maar gematigd; échte "betaald vs. waarde"-datapoints kunnen dit
+  // verder aanscherpen.
   let f = Math.min(1.35, Math.max(0.6, 0.7 + 0.014 * mm));
   if (p.notForSale) f *= 1.5;                               // niet te koop: alleen los te weken met een fors bod
 
@@ -2153,11 +2158,11 @@ function buildPitch() {
        <circle r="7.5"></circle><text>${pos}</text></g>`).join('');
   $('pitch-wrap').innerHTML =
     `<svg viewBox="0 0 100 104" xmlns="http://www.w3.org/2000/svg">
-       <rect x="1" y="1" width="98" height="102" rx="3" fill="#12301c" stroke="#2a3441"/>
-       <line x1="1" y1="52" x2="99" y2="52" stroke="#2a4a34"/>
-       <circle cx="50" cy="52" r="10" fill="none" stroke="#2a4a34"/>
-       <rect x="30" y="1" width="40" height="14" fill="none" stroke="#2a4a34"/>
-       <rect x="30" y="89" width="40" height="14" fill="none" stroke="#2a4a34"/>
+       <rect x="1" y="1" width="98" height="102" rx="3" style="fill:var(--pitch-bg);stroke:var(--border)"/>
+       <line x1="1" y1="52" x2="99" y2="52" style="stroke:var(--pitch-line)"/>
+       <circle cx="50" cy="52" r="10" fill="none" style="stroke:var(--pitch-line)"/>
+       <rect x="30" y="1" width="40" height="14" fill="none" style="stroke:var(--pitch-line)"/>
+       <rect x="30" y="89" width="40" height="14" fill="none" style="stroke:var(--pitch-line)"/>
        ${nodes}
      </svg>`;
   $('pitch-wrap').querySelectorAll('.pos-node').forEach(n => {
@@ -2465,12 +2470,6 @@ async function loadDump(force = false) {
       perfMark('history');
       perfRender();
     }), 100);
-    // Seizoensrapport eerst (rolt het in-game seizoen over 1 juli?), daarna pas de
-    // gloed: die blijft vanzelf stil zolang het rapportkaartje open staat.
-    const loads = (+localStorage.getItem('fmss27_loads') || 0) + 1;
-    localStorage.setItem('fmss27_loads', String(loads));
-    maybeSeasonReport();
-    if (loads >= 3) coffeeGlow();
     return true;
   } catch (e) {
     if (e && e.name === 'AbortError') return false;
@@ -2540,8 +2539,8 @@ async function postHistorySnapshot() {
 
 // Toont op het lege scherm ofwel de normale "nog geen data"-stappen, ofwel — als er een
 // dump op schijf staat die niet ingelezen kon worden — een foutblok met de oorzaak, de
-// dump-grootte en knoppen om opnieuw te proberen of het te melden. Zo is een mislukte
-// load nooit meer een stil, onverklaard leeg scherm.
+// dump-grootte en knoppen om opnieuw te proberen of verse data op te halen. Zo is een
+// mislukte load nooit meer een stil, onverklaard leeg scherm.
 // Eerste FM-start na installatie: BepInEx bouwt dan zijn interop-map, wat 1-3 minuten
 // duurt achter een zwart consolevenster. Zolang die map ontbreekt heeft "druk op F9" geen
 // zin, en denken mensen dat FM vastloopt (meest gemelde probleem, juli 2026). Daarom in
@@ -2579,14 +2578,12 @@ function renderEmptyState() {
     `<div class="es-help">` +
       `<button id="es-err-reload">${escHtml(t('esErrReload'))}</button>` +
       `<button id="es-err-fetch">${escHtml(t('fetch'))}</button>` +
-      `<button id="es-err-report">${escHtml(t('reportBug'))}</button>` +
     `</div>`;
   errBox.classList.remove('hidden');
   $('es-err-reload').onclick = () => loadDump(true);   // force: langs de crash-detector
   // Uitweg die er niet was (issue #8): een verse dump vragen, zelfde route als de knop
   // "Nieuwe data" in de balk — mét de FM-draait-check en de niet-opgepikt-time-out.
   $('es-err-fetch').onclick = () => $('btn-fetch').onclick();
-  $('es-err-report').onclick = reportBug;
 }
 function renderDumpInfo() {
   const gd = $('game-date');
@@ -3215,8 +3212,11 @@ $('btn-preset-save').onclick = () => {
 };
 
 // ---------- kolomconfiguratie (volgorde + verbergen, per modus) ----------
-const modeKey = () => state.mode === 'staff' ? 'staff' : 'players';
-function baseCols() { return modeKey() === 'staff' ? STAFF_COLS : PLAYER_COLS; }
+// Elke staf-lijst heeft eigen kolomvolgorde, verberging en breedtes. De standaardlijst
+// (trainingsbeoordeling) houdt de bestaande sleutel 'staff', zodat opgeslagen kolomkeuzes
+// van bestaande gebruikers blijven werken.
+const modeKey = () => state.mode === 'staff' ? (staffListKey() === 'train' ? 'staff' : 'staff_' + staffListKey()) : 'players';
+function baseCols() { return state.mode === 'staff' ? staffCols() : PLAYER_COLS; }
 function colCfg() {
   const k = modeKey();
   const cols = baseCols().filter(c => !c.star);
@@ -3307,6 +3307,7 @@ function measureRowH() {
 }
 function colLabel(c) {
   if (c.star) return starSvg(13);
+  if (c.attr) return staffAttrName(c.attr);   // stafattribuut: vertaalt mee met de taal
   const base = c.label.startsWith('c_') || I18N.nl[c.label] ? t(c.label) : c.label;
   return c.key === 'wage' ? base + ' ' + wageSuf() : base;   // salarisperiode in de kop
 }
@@ -3325,7 +3326,9 @@ function renderTable() {
     const w = ` style="width:${wOf(c)}px"`;
     const grip = c.star ? '' : '<span class="col-resize"></span>';   // sleepgreep rechts
     const help = c.help ? `<span class="col-help" data-help="${c.help}">?</span>` : '';
-    return `<th data-key="${c.key}" draggable="${c.star ? 'false' : 'true'}"${w} class="${stick} ${c.key === state.sortKey ? 'sorted' : ''}">${colLabel(c)}${help}${c.key === state.sortKey ? (state.sortDir < 0 ? ' ▼' : ' ▲') : ''}${grip}</th>`;
+    // Staf-attribuutkoppen kunnen afkappen: volledige naam in de tooltip bij hover.
+    const tip = c.attr ? ` data-tip="${escHtml(colLabel(c))}"` : '';
+    return `<th data-key="${c.key}" draggable="${c.star ? 'false' : 'true'}"${w}${tip} class="${stick} ${c.key === state.sortKey ? 'sorted' : ''}">${colLabel(c)}${help}${c.key === state.sortKey ? (state.sortDir < 0 ? ' ▼' : ' ▲') : ''}${grip}</th>`;
   }).join('');
   $('grid-head').querySelectorAll('th').forEach(th => {
     const k = th.dataset.key;
@@ -3646,7 +3649,7 @@ function exportNotes() {
   const blob = new Blob([JSON.stringify({ v: 1, at: new Date().toISOString(), notes: state.notes })], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'fmsuperscout-notes.json';
+  a.download = 'fmmetascout-notes.json';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   showToast(n + ' → JSON', 'check');
 }
@@ -3725,10 +3728,9 @@ function exportShortlist() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   // revoke pas ná de download (Firefox breekt hem anders af) — zelfde patroon als downloadPlayerCard
-  a.download = 'fmsuperscout-shortlist.csv';
+  a.download = 'fmmetascout-shortlist.csv';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   showToast(all.length + ' → CSV', 'check');
-  coffeeGlow();
 }
 // ---------- export van de huidige weergave + back-up van shortlist/presets ----------
 // De shortlist-CSV exporteert de shortlist; deze exporteert wat er nú op het scherm staat,
@@ -3763,7 +3765,7 @@ function exportView() {
     }).join(','));
   }
   const stamp = state.meta.gameDate || new Date().toISOString().slice(0, 10);
-  downloadCsv(lines, `fmsuperscout-${state.mode}-${stamp}.csv`);
+  downloadCsv(lines, `fmmetascout-${state.mode}-${stamp}.csv`);
   showToast(`${slice.length}${rows.length > VIEW_CSV_MAX ? ' / ' + rows.length : ''} → CSV`, 'check');
 }
 // Shortlist + presets als JSON: beide leven in localStorage en verdwijnen mee met een
@@ -3773,7 +3775,7 @@ function exportBackup() {
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'fmsuperscout-backup.json';
+  a.download = 'fmmetascout-backup.json';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   showToast(`${data.shortlist.length} + ${data.presets.length} → JSON`, 'check');
 }
@@ -3807,7 +3809,7 @@ function importBackup() {
 async function exportShortlistFm() {
   const ids = state.players.filter(p => state.shortlist.has(p.id)).map(p => p.id);
   if (!ids.length) { showToast(t(state.shortlist.size ? 'fmNoPlayers' : 'slEmpty')); return; }
-  const name = prompt(t('fmName'), localStorage.getItem('fmss27_fmf_name') || 'FMSuperScout');
+  const name = prompt(t('fmName'), localStorage.getItem('fmss27_fmf_name') || APP_NAME);
   if (name === null || !name.trim()) return;
   localStorage.setItem('fmss27_fmf_name', name.trim());
   const send = overwrite => fetch('/api/shortlist-fmf', {
@@ -3823,7 +3825,6 @@ async function exportShortlistFm() {
     const res = await r.json();
     if (!r.ok) throw new Error(res.error);
     showToast(tf('fmSaved', { c: res.count, n: name.trim() }), 'check', 4500);
-    coffeeGlow();
   } catch { showToast(t('fmFailed'), null, 3000); }
 }
 
@@ -4137,7 +4138,6 @@ function showDetail(p) {
     showDetail(p);
   };
   if (isPlayer) renderDevChart(p);
-  if (p.id !== state._donLast) { state._donLast = p.id; bumpStat('fmss27_uses'); }   // teller voor het seizoensrapport
 }
 
 // ---------- ontwikkel-grafiek (trends in het profiel) ----------
@@ -4335,17 +4335,17 @@ function buildCardModel(p) {
   const wk = isWonderkid(p);
   const tier = wk ? 'gold' : ca >= 150 ? 'elite' : ca >= 115 ? 'strong' : 'neutral';
 
-  const st = isFree(p) ? { t: L.sFree, c: '#8294a8' }
-    : p.notForSale ? { t: L.sNfs, c: '#8294a8' }
-    : p.setForRelease ? { t: L.sRel, c: '#e06060' }
-    : p.listed ? { t: L.sListed, c: '#e8a13c' }
-    : p.loanListed ? { t: L.sLoan, c: '#4aa3ff' }
+  const st = isFree(p) ? { t: L.sFree, c: cssVar('--muted') }
+    : p.notForSale ? { t: L.sNfs, c: cssVar('--muted') }
+    : p.setForRelease ? { t: L.sRel, c: cssVar('--bad') }
+    : p.listed ? { t: L.sListed, c: cssVar('--mid') }
+    : p.loanListed ? { t: L.sLoan, c: cssVar('--accent2') }
     : null;
 
   const wr = p.worldRep || 0;
   const rep = wr >= 6500 ? L.repW : wr >= 4500 ? L.repC : wr >= 2500 ? L.repN : L.repL;
   const ip = p.attrs ? p.attrs.InjuryProneness : 0;
-  const injury = ip > 0 ? (ip >= 14 ? { t: L.injH, c: '#e06060' } : ip >= 8 ? { t: L.injM, c: '#e8a13c' } : { t: L.injL, c: '#46c46e' }) : null;
+  const injury = ip > 0 ? (ip >= 14 ? { t: L.injH, c: cssVar('--bad') } : ip >= 8 ? { t: L.injM, c: cssVar('--mid') } : { t: L.injL, c: cssVar('--hi') }) : null;
 
   const ev = estValue(p);
   const fee = feeEstimate(p);
@@ -4369,8 +4369,9 @@ function buildCardModel(p) {
   };
 }
 
-const CARD_TIER = { elite: '#46c46e', strong: '#4aa3ff', neutral: '#aeb9c6', gold: '#f5c518' };
-const cardFmc = v => v >= 16 ? '#46c46e' : v >= 11 ? '#e8a13c' : '#aeb9c6';
+// Kaartkleuren volgen het thema (style.css), zodat de PNG bij Light Mocha licht blijft.
+const CARD_TIER = () => ({ elite: cssVar('--hi'), strong: cssVar('--accent2'), neutral: cssVar('--lo'), gold: cssVar('--star') });
+const cardFmc = v => v >= 16 ? cssVar('--hi') : v >= 11 ? cssVar('--mid') : cssVar('--lo');
 function cardAlpha(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 
 function drawPlayerCard(p) {
@@ -4379,8 +4380,8 @@ function drawPlayerCard(p) {
   cv.width = 1200; cv.height = 1600;
   const x = cv.getContext('2d');
   const W = 600, H = 800, g = 1;
-  const P = { bg2: '#1c242f', bd: '#2a3441', tx: '#dbe4ee', mu: '#8294a8', gr: '#46c46e', am: '#e8a13c', gd: '#f5c518' };
-  const T = CARD_TIER[d.tier], wk = d.wk;
+  const P = { bg2: cssVar('--bg3'), bd: cssVar('--border'), tx: cssVar('--text'), mu: cssVar('--muted'), gr: cssVar('--hi'), am: cssVar('--mid'), gd: cssVar('--star') };
+  const T = CARD_TIER()[d.tier], wk = d.wk;
   const A = cardAlpha, fmc = cardFmc;
   const F = (w, s) => `${w} ${+s + 1}px "DM Sans", system-ui, sans-serif`;
   const ls = v => { try { x.letterSpacing = v; } catch (e) { } };
@@ -4397,7 +4398,7 @@ function drawPlayerCard(p) {
       const cx0 = x0 + i * step;
       const f = Math.max(0, Math.min(1, val - i));
       const frac = f >= .75 ? 1 : f >= .25 ? .5 : 0;
-      starPath(cx0, cy, r); x.fillStyle = A('#0b0f14', .5); x.fill();
+      starPath(cx0, cy, r); x.fillStyle = cssVar('--card-shade'); x.fill();
       x.strokeStyle = A(fillCol, .45); x.lineWidth = 1.25; x.stroke();
       if (frac > 0) {
         x.save(); starPath(cx0, cy, r); x.clip();
@@ -4413,7 +4414,7 @@ function drawPlayerCard(p) {
   x.clearRect(0, 0, W, H);
   x.textBaseline = 'alphabetic';
   x.save(); rr(0, 0, W, H, 20); x.clip();
-  let bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1c242f'); bg.addColorStop(.45, '#151b24'); bg.addColorStop(1, '#0e1218'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  let bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, cssVar('--bg3')); bg.addColorStop(.45, cssVar('--bg2')); bg.addColorStop(1, cssVar('--bg')); x.fillStyle = bg; x.fillRect(0, 0, W, H);
   let rg = x.createRadialGradient(300, 180, 0, 300, 180, 420); rg.addColorStop(0, A(T, d.tier === 'neutral' ? .08 : .13)); rg.addColorStop(1, A(T, 0)); x.fillStyle = rg; x.fillRect(0, 0, W, H);
   if (wk) { x.save(); x.translate(300, 400); x.rotate(-.42); x.fillStyle = A(P.gd, .04); x.fillRect(-150, -620, 110, 1240); x.fillStyle = A(P.gd, .03); x.fillRect(10, -620, 34, 1240); x.restore(); }
   let tb = x.createLinearGradient(0, 0, W, 0); tb.addColorStop(0, A(T, 0)); tb.addColorStop(.12, A(T, .95)); tb.addColorStop(.88, A(T, .95)); tb.addColorStop(1, A(T, 0)); x.shadowColor = A(T, .6 * g); x.shadowBlur = 16 * g; x.fillStyle = tb; x.fillRect(0, 0, W, 5); x.shadowBlur = 0;
@@ -4462,14 +4463,14 @@ function drawPlayerCard(p) {
     gridHead(grp[0], x0, 250);
     grp[1].forEach(([nm, v], idx) => {
       const ry = rowY0 + idx * rowH;
-      if (idx % 2 === 0) { rr(x0 - 6, ry - 14, colW + 12, 19, 4); x.fillStyle = A('#0b0f14', .35); x.fill(); }
+      if (idx % 2 === 0) { rr(x0 - 6, ry - 14, colW + 12, 19, 4); x.fillStyle = cssVar('--card-zebra'); x.fill(); }
       // lange NL-labels ("Beheersing strafschopgebied") krimpen eerst, afkappen is laatste redmiddel
       x.textAlign = 'left'; const lsz = fit(nm, colW - 36, 10.5, 8.5, 600); x.font = F(600, lsz); x.fillStyle = A(P.tx, .72); x.fillText(trunc(nm, colW - 36), x0, ry);
       const vx = x0 + colW;
       if (v >= 16) {
         rr(vx - 28, ry - 13.5, 31, 18, 5); x.fillStyle = A(P.gr, v >= 18 ? .3 : .17); x.fill();
         if (v >= 18) { x.strokeStyle = A(P.gr, .5); x.lineWidth = 1; rr(vx - 28, ry - 13.5, 31, 18, 5); x.stroke(); }
-        x.textAlign = 'right'; x.font = F(800, 12.5); x.fillStyle = v >= 18 ? '#7ee2a0' : P.gr; x.fillText(String(v), vx - 5, ry);
+        x.textAlign = 'right'; x.font = F(800, 12.5); x.fillStyle = v >= 18 ? cssVar('--hi-strong') : P.gr; x.fillText(String(v), vx - 5, ry);
       } else {
         x.textAlign = 'right'; x.font = F(v >= 11 ? 700 : 600, 12); x.fillStyle = v >= 11 ? P.am : A(P.mu, .95); x.fillText(String(v), vx - 5, ry);
       }
@@ -4500,10 +4501,10 @@ function drawPlayerCard(p) {
   // ----- footer -----
   x.strokeStyle = A(P.bd, .7); x.beginPath(); x.moveTo(40, 700); x.lineTo(560, 700); x.stroke();
   x.textAlign = 'left'; x.font = F(600, 12); x.fillStyle = P.mu; x.fillText(d.snap, 40, 738);
-  x.font = F(800, 19); const w1 = x.measureText('FM').width, w2 = x.measureText('Super').width, w3 = x.measureText('Scout').width;
+  x.font = F(800, 19); const w1 = x.measureText('FM').width, w2 = x.measureText('Meta').width, w3 = x.measureText('Scout').width;
   let sx = 562 - (w1 + w2 + w3);
   hexPath(sx - 16, 733, 7); x.fillStyle = A(T, .9); x.fill();
-  x.fillStyle = P.tx; x.fillText('FM', sx, 739); x.fillStyle = P.gr; x.fillText('Super', sx + w1, 739); x.fillStyle = P.tx; x.fillText('Scout', sx + w1 + w2, 739);
+  x.fillStyle = P.tx; x.fillText('FM', sx, 739); x.fillStyle = P.gr; x.fillText('Meta', sx + w1, 739); x.fillStyle = P.tx; x.fillText('Scout', sx + w1 + w2, 739);
   x.restore();
 
   // borders
@@ -4517,13 +4518,11 @@ function downloadPlayerCard(p) {
     drawPlayerCard(p).toBlob(b => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(b);
-      a.download = `fmss-${(p.name || 'speler').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '')}.png`;
+      a.download = `fmmetascout-${(p.name || 'speler').toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '')}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }, 'image/png');
     showToast(t('cardSaved'), 'check');
-    bumpStat('fmss27_cards');   // teller voor het seizoensrapport
-    coffeeGlow();             // net iets opgeleverd: zacht waardemoment
   } catch { showToast('!'); }
 }
 
@@ -4569,188 +4568,6 @@ function initHelpTip() {
   document.addEventListener('scroll', hide, true);
 }
 initHelpTip();
-
-// ---------- update-melding ----------
-// Checkt hooguit 1x per ~20 uur de laatste GitHub-release (API staat CORS toe) en toont
-// een wegklikbaar pilletje in de topbar bij een nieuwere versie. Offline/fout = stil.
-// Met force=true (knop in Instellingen): cache en eerdere wegklik negeren, en het
-// resultaat teruggeven zodat de knop "up-to-date"/"update gevonden" kan tonen;
-// een fout bubbelt dan op naar de knop i.p.v. stil te blijven.
-async function checkUpdate(force = false) { return null; /* Local FM27 builds do not install upstream FM26 releases. */
-  try {
-    let chk = {};
-    try { chk = JSON.parse(localStorage.getItem('fmss27_updchk') || '{}'); } catch { }
-    if (force || !chk.at || Date.now() - chk.at > 20 * 3600e3) {
-      // Eerst via de lokale server naar het version.json-asset (download-teller = anonieme
-      // maat voor actieve installaties); lukt dat niet, dan de gewone GitHub-API.
-      let tag = null;
-      try { const r = await fetch('/api/version-check'); if (r.ok) tag = (await r.json()).tag; } catch { }
-      if (!tag) {
-        const res = await fetch('https://api.github.com/repos/mavarobli/FMSuperScout/releases/latest');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        tag = (await res.json()).tag_name;
-      }
-      chk = { at: Date.now(), tag };
-      localStorage.setItem('fmss27_updchk', JSON.stringify(chk));
-    }
-    if (!chk.tag) return { newer: false, tag: null };
-    const norm = v => String(v).replace(/^v/, '').split('.').map(n => parseInt(n) || 0);
-    const [l, c] = [norm(chk.tag), norm(APP_VERSION)];
-    const newer = l[0] !== c[0] ? l[0] > c[0] : l[1] !== c[1] ? l[1] > c[1] : (l[2] || 0) > (c[2] || 0);
-    if (force) localStorage.removeItem('fmss27_upd_dismiss');   // handmatige check heropent de melding bewust
-    if (!newer || localStorage.getItem('fmss27_upd_dismiss') === chk.tag) return { newer, tag: chk.tag };
-    const el = $('update-pill');
-    el.innerHTML = `<a href="${REPO_URL}/releases/latest" target="_blank" rel="noopener">${tf('updateAvail', { v: chk.tag })}</a>
-      <button title="${t('donateLater')}">${icon('x', 10)}</button>`;
-    el.classList.remove('hidden');
-    // Klik = downloaden + installer starten (server verifieert de SHA-256). Faalt het,
-    // dan valt de pill terug op de gewone link naar de releasepagina.
-    el.querySelector('a').onclick = e => { e.preventDefault(); startSelfUpdate(el); };
-    el.querySelector('button').onclick = () => { localStorage.setItem('fmss27_upd_dismiss', chk.tag); el.classList.add('hidden'); };
-    return { newer, tag: chk.tag };
-  } catch (e) {
-    if (force) throw e;   // knop toont de foutmelding; de stille autocheck blijft stil
-  }
-}
-
-// Zelf-update: server downloadt en verifieert de nieuwe Setup.exe en start hem; wij
-// tonen alleen de voortgang in de pill. Als de server stopt ('launching' gezien of
-// verbinding weg), is de installer bezig en tonen we de slottekst.
-async function startSelfUpdate(el) {
-  const setTxt = (txt, cls = '') => { el.innerHTML = `<span class="${cls}">${escHtml(txt)}</span>`; };
-  try {
-    setTxt(tf('updDl', { pct: 0 }));
-    await fetch('/api/update-install', { method: 'POST' });
-    for (; ;) {
-      await new Promise(r => setTimeout(r, 500));
-      let st;
-      try { st = await (await fetch('/api/update-status')).json(); }
-      catch { break; }   // server al gestopt voor de installer
-      if (st.phase === 'downloading') setTxt(tf('updDl', { pct: st.pct || 0 }));
-      else if (st.phase === 'verifying') setTxt(t('updVerify'));
-      else if (st.phase === 'launching') break;
-      else if (st.phase === 'error') {
-        el.innerHTML = `<a href="${REPO_URL}/releases/latest" target="_blank" rel="noopener">${escHtml(t('updErr'))}</a>`;
-        console.error('update:', st.error);
-        return;
-      }
-    }
-    setTxt(t('updLaunch'));
-  } catch {
-    el.innerHTML = `<a href="${REPO_URL}/releases/latest" target="_blank" rel="noopener">${escHtml(t('updErr'))}</a>`;
-  }
-}
-
-// ---------- probleem melden ----------
-// Opent een voorgevuld GitHub-issue met de omgevingsinfo die we hebben; de gebruiker
-// hoeft alleen het verhaal en de diagnostiekbestanden toe te voegen.
-async function reportBug() {
-  // Kop van diagnostics.txt (t/m de eerste lege regel) automatisch meesturen: leesbron
-  // (live/snapshot), geheugenstatus en fase-timing — precies de telemetrie waarmee
-  // veldproblemen te herleiden zijn, en het bestand zelf wordt vaak vergeten.
-  let diag = [];
-  try {
-    const r = await fetch('/api/diagnostics');
-    if (r.ok) {
-      const head = (await r.text()).split(/\r?\n/).slice(0, 12);
-      const cut = head.findIndex(l => !l.trim());
-      diag = ['', '### Last scan telemetry (auto-filled from diagnostics.txt)', '```',
-              ...(cut < 0 ? head : head.slice(0, cut)), '```'];
-    }
-  } catch { /* geen server of geen diagnostics: sectie gewoon weglaten */ }
-  const m = state.meta || {};
-  const body = [
-    '### What happened?', '', '_Describe the problem here._', '',
-    '### Environment (auto-filled)',
-    `- FMSuperScout app: v${APP_VERSION}`,
-    `- Reader: ${m.readerVersion || m.pluginVersion || 'unknown'}`,
-    `- FM game version: ${m.gameVersion || 'unknown'} (supported: ${m.supportedVersion || '?'}, ok: ${m.versionOk ?? '?'})`,
-    `- Players/staff loaded: ${state.players.length} / ${state.staff.length}`,
-    ...(lastStatus && lastStatus.dumpSize
-      ? [`- Dump on disk: ${(lastStatus.dumpSize / 1048576).toFixed(0)} MB (${lastStatus.dumpFile || 'dump.json'})`] : []),
-    ...(loadError ? [`- Load error: ${loadError.msg}`] : []),
-    `- Platform: Steam / Epic / Game Pass? _(fill in)_`,
-    ...diag,
-    '',
-    '### Attach these files (important!)',
-    'From `%LOCALAPPDATA%\\FMSuperScout\\FM27\\`: `diagnostics.txt`, `status.json` and `reader.log`.',
-  ].join('\n');
-  window.open(`${REPO_URL}/issues/new?title=${encodeURIComponent('[bug] ')}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
-}
-
-// ---------- steun (Ko-fi): één seizoensrapport per voetbalseizoen ----------
-// Eén moment, en het juiste: rolt het in-game seizoen over 1 juli heen, dan verschijnt
-// één wegklikbaar kaartje met wat de tool dat seizoen voor je deed, en daaronder de
-// vraag. Niet vaker, niet minder vaak. "Al gedoneerd?" of "Vraag het niet meer" maakt
-// het permanent stil; donateurs krijgen een goudkleurig koffie-icoon als bedankje.
-const KOFI = 'https://ko-fi.com/fmsuperscout';
-function openKofi() { window.open(KOFI, '_blank', 'noopener'); }
-const kofiOff = () => localStorage.getItem('fmss27_kofi_off') === '1';
-// Gebruikstellers voor het rapport; de baseline wordt bij elk rapport verschoven zodat
-// de cijfers per seizoen zijn, niet cumulatief.
-function bumpStat(k) { try { localStorage.setItem(k, String((+localStorage.getItem(k) || 0) + 1)); } catch { } }
-
-// Seizoensjaar: 1 juli is de grens, zoals in het echte voetbal. 10-07-2029 → seizoen
-// 2029/30 is net begonnen. Zonder exacte datum valt het terug op het afgeleide
-// seizoensjaar uit de dump (zelfde grens, want dat ís een seizoensjaar).
-function seasonYearOf() {
-  const ds = state.meta.gameDate;
-  if (ds) { const d = parseGameDate(ds); if (!isNaN(d)) return d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; }
-  return state.meta.gameYear || 0;
-}
-function maybeSeasonReport() {
-  if (kofiOff()) return;
-  const y = seasonYearOf(); if (!y) return;
-  const prev = +localStorage.getItem('fmss27_season') || 0;
-  if (!prev || y < prev) {   // allereerste dump, of een oudere save geladen: ijken, niet vragen
-    localStorage.setItem('fmss27_season', String(y));
-    return;
-  }
-  if (y === prev) return;
-  localStorage.setItem('fmss27_season', String(y));
-  // Vangnet voor save-wissels: wie tussen twee careers in verschillende jaren springt,
-  // krijgt niet bij elke wissel een rapport. Het seizoensijkpunt schuift wel gewoon mee.
-  const lastAt = +localStorage.getItem('fmss27_season_at') || 0;
-  if (Date.now() - lastAt < 7 * 864e5) return;
-  localStorage.setItem('fmss27_season_at', String(Date.now()));
-
-  let base; try { base = JSON.parse(localStorage.getItem('fmss27_season_base') || '{}'); } catch { base = {}; }
-  const cur = { uses: +localStorage.getItem('fmss27_uses') || 0, loads: +localStorage.getItem('fmss27_loads') || 0, cards: +localStorage.getItem('fmss27_cards') || 0 };
-  try { localStorage.setItem('fmss27_season_base', JSON.stringify(cur)); } catch { }
-  const n = k => Math.max(0, cur[k] - (+base[k] || 0));
-  const stats = [];
-  if (n('uses') > 0) stats.push(tf('seasonStatProfiles', { n: n('uses').toLocaleString(uiLocale()) }));
-  if (n('loads') > 0) stats.push(tf('seasonStatLoads', { n: n('loads') }));
-  if (n('cards') > 0) stats.push(tf('seasonStatCards', { n: n('cards') }));
-  if (state.shortlist.size > 0) stats.push(tf('seasonStatShort', { n: state.shortlist.size }));
-
-  const season = `${y - 1}/${String(y).slice(2)}`;
-  // Bewuste asymmetrie: het eerste rapport heeft geen permanente uitknop (wegklikken kan
-  // altijd via kruisje of Later); "Vraag het niet meer" verschijnt vanaf het tweede
-  // rapport, klein en zonder onderstreping. "Al gedoneerd?" is er wel meteen.
-  const shown = +localStorage.getItem('fmss27_season_n') || 0;
-  localStorage.setItem('fmss27_season_n', String(shown + 1));
-  const el = $('donate-nudge');
-  el.innerHTML = `<button class="dn-x" title="${t('donateLater')}">${icon('x', 12)}</button>
-    <div class="dn-title">${icon('ball', 15)} ${escHtml(tf('seasonTitle', { s: season }))}</div>
-    ${stats.length ? `<div class="dn-stats">${stats.join(' · ')}</div>` : ''}
-    <div class="dn-text">${t('seasonAsk')}</div>
-    <div class="dn-actions"><a class="dn-cta" href="${KOFI}" target="_blank" rel="noopener">${t('donateCta')}</a>
-      <button class="dn-later">${t('donateLater')}</button></div>
-    <div class="dn-links"><button class="dn-donated">${t('alreadyDonated')}</button>${shown >= 1 ? `<button class="dn-never">${t('neverAsk')}</button>` : ''}</div>`;
-  el.classList.remove('hidden');
-  const close = () => el.classList.add('hidden');
-  el.querySelector('.dn-cta').onclick = close;
-  el.querySelector('.dn-later').onclick = close;
-  el.querySelector('.dn-x').onclick = close;
-  el.querySelector('.dn-donated').onclick = () => {
-    localStorage.setItem('fmss27_kofi_off', '1'); localStorage.setItem('fmss27_supporter', '1');
-    $('btn-coffee').classList.add('supporter');
-    showToast(t('supporterThanks'), 'check'); close();
-  };
-  const nv = el.querySelector('.dn-never');
-  if (nv) nv.onclick = () => { localStorage.setItem('fmss27_kofi_off', '1'); close(); };
-}
 
 // ---------- spelervergelijking ----------
 const findPlayer = id => state.players.find(p => p.id === id) || state.staff.find(p => p.id === id);
@@ -5178,11 +4995,11 @@ function renderBestXI() {
   let html = `<div class="an-head" style="display:flex; justify-content:space-between; align-items:center; padding: 15px 20px; flex-wrap: wrap; gap: 10px;">
     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <h2 style="margin:0;">${escHtml(t('bestXiTitle'))}</h2>
-        <button onclick="openMercatoModal()" style="padding: 5px 12px; background: #059669; color: #fff; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">📊 ${escHtml(t('mercatoBtn'))}</button>
-        <button onclick="triggerBestFormationAuto()" style="padding: 5px 12px; background: #d97706; color: #fff; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">⚡ ${escHtml(t('findBestXI'))}</button>
-        <button onclick="state.bestXiFormation = 'custom'; renderBestXI();" style="padding: 5px 12px; background: #7c3aed; color: #fff; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">✏️ ${escHtml(t('editTactics'))}</button>
+        <button onclick="openMercatoModal()" style="padding: 5px 12px; background: var(--accent); color: var(--on-accent); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">📊 ${escHtml(t('mercatoBtn'))}</button>
+        <button onclick="triggerBestFormationAuto()" style="padding: 5px 12px; background: var(--warn); color: var(--on-warn); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">⚡ ${escHtml(t('findBestXI'))}</button>
+        <button onclick="state.bestXiFormation = 'custom'; renderBestXI();" style="padding: 5px 12px; background: var(--accent2); color: var(--on-accent2); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">✏️ ${escHtml(t('editTactics'))}</button>
     </div>
-    <select id="xi-formation" onchange="handleFormationChange()" style="padding: 5px 10px; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 5px; font-weight: bold; cursor: pointer;">
+    <select id="xi-formation" onchange="handleFormationChange()" style="padding: 5px 10px; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 5px; font-weight: bold; cursor: pointer;">
         ${Object.keys(XI_FORMATIONS).filter(f => f !== 'custom_active').map(f => `<option value="${f}" ${state.bestXiFormation === f ? 'selected' : ''}>${f}</option>`).join('')}
         <option value="custom" ${state.bestXiFormation === 'custom' || state.bestXiFormation === 'custom_active' ? 'selected' : ''}>⚙️ ${escHtml(t('customTactics'))}</option>
     </select>
@@ -5206,28 +5023,28 @@ function renderBestXI() {
   }
 
   let layoutHtml = `<div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; padding: 20px;">`;
-  let pitchHtml = `<div id="xi-pitch-container" style="position:relative; width:100%; max-width:600px; height:720px; background-color:#12301c; border-radius:12px; border:2px solid #2a3441; overflow:hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.5); flex-shrink: 0;">
-      <div style="position:absolute; top:50%; left:0; right:0; height:2px; background:#2a4a34;"></div>
-      <div style="position:absolute; top:50%; left:50%; width:140px; height:140px; border:2px solid #2a4a34; border-radius:50%; transform:translate(-50%, -50%);"></div>
-      <div style="position:absolute; top:0; left:30%; width:40%; height:16%; border:2px solid #2a4a34; border-top:none;"></div>
-      <div style="position:absolute; bottom:0; left:30%; width:40%; height:16%; border:2px solid #2a4a34; border-bottom:none;"></div>`;
+  let pitchHtml = `<div id="xi-pitch-container" style="position:relative; width:100%; max-width:600px; height:720px; background-color:var(--pitch-bg); border-radius:12px; border:2px solid var(--border); overflow:hidden; box-shadow: var(--shadow-3); flex-shrink: 0;">
+      <div style="position:absolute; top:50%; left:0; right:0; height:2px; background:var(--pitch-line);"></div>
+      <div style="position:absolute; top:50%; left:50%; width:140px; height:140px; border:2px solid var(--pitch-line); border-radius:50%; transform:translate(-50%, -50%);"></div>
+      <div style="position:absolute; top:0; left:30%; width:40%; height:16%; border:2px solid var(--pitch-line); border-top:none;"></div>
+      <div style="position:absolute; bottom:0; left:30%; width:40%; height:16%; border:2px solid var(--pitch-line); border-bottom:none;"></div>`;
 
   if (result && result.lineup) {
     result.lineup.forEach(slot => {
       let score = slot.score > 0 ? slot.score.toFixed(1) : '–';
       let name = slot.player ? slot.player.name : t('noPlayer');
       let cls = slot.score > 0 ? roleClass(slot.score) : '';
-      pitchHtml += `<div style="position:absolute; top:${slot.t}%; left:${slot.l}%; transform:translate(-50%, -50%); text-align:center; color:white; z-index:10; cursor:pointer;" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>
-         <div class="v ${cls}" style="width:38px; height:38px; line-height:38px; border-radius:50%; margin:0 auto; font-weight:bold; background:#1e293b; border:2px solid rgba(255,255,255,0.2); font-size: 14px;">${score}</div>
-         <div style="font-size: 12px; font-weight:bold; background:rgba(15,23,42,0.95); padding:3px 6px; border-radius:4px; margin-top:4px; max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${name}</div>
-         <div style="font-size: 10px; color:#cbd5e1; margin-top:1px; font-weight:bold;">${roleName(slot.role)}</div>
+      pitchHtml += `<div style="position:absolute; top:${slot.t}%; left:${slot.l}%; transform:translate(-50%, -50%); text-align:center; color:var(--text); z-index:10; cursor:pointer;" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>
+         <div class="v ${cls}" style="width:38px; height:38px; line-height:38px; border-radius:50%; margin:0 auto; font-weight:bold; background:var(--bg2); border:2px solid var(--border); font-size: 14px;">${score}</div>
+         <div style="font-size: 12px; font-weight:bold; background:var(--bg); color:var(--text); padding:3px 6px; border-radius:4px; margin-top:4px; max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${name}</div>
+         <div style="font-size: 10px; color:var(--muted); margin-top:1px; font-weight:bold;">${roleName(slot.role)}</div>
       </div>`;
     });
   }
   pitchHtml += `</div>`;
 
-  let benchHtml = `<div style="width: 100%; max-width: 320px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; display: flex; flex-direction: column; height: 720px; overflow: hidden; flex-shrink: 0;">
-    <div style="padding: 12px 15px; background: #0f172a; border-bottom: 1px solid #334155; font-weight: bold; color: #fbbf24; font-size: 14px;">
+  let benchHtml = `<div style="width: 100%; max-width: 320px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; height: 720px; overflow: hidden; flex-shrink: 0;">
+    <div style="padding: 12px 15px; background: var(--bg); border-bottom: 1px solid var(--border); font-weight: bold; color: var(--warn); font-size: 14px;">
         <span>🪑 ${escHtml(t('xiBench'))}</span>
     </div>
     <div style="padding: 12px; overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">`;
@@ -5244,19 +5061,19 @@ function renderBestXI() {
       let scoreVal = slot.score > 0 ? slot.score.toFixed(1) : '–';
       let cls = slot.score > 0 ? roleClass(slot.score) : '';
 
-      benchHtml += `<div style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; ${!slot.player ? 'opacity: 0.5;' : ''}">
+      benchHtml += `<div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; ${!slot.player ? 'opacity: 0.5;' : ''}">
           <div>
-              <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: bold;">${formatRoleLabel}</div>
-              <div style="font-size: 13px; font-weight: bold; color: #fff; margin-top: 1px; cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>${playerName}</div>
+              <div style="font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: bold;">${formatRoleLabel}</div>
+              <div style="font-size: 13px; font-weight: bold; color: var(--text); margin-top: 1px; cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>${playerName}</div>
           </div>
-          <div class="v ${cls}" style="width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; font-weight: bold; font-size: 12px; background: #1e293b; border: 1px solid rgba(255,255,255,0.2);">${scoreVal}</div>
+          <div class="v ${cls}" style="width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; font-weight: bold; font-size: 12px; background: var(--bg2); border: 1px solid var(--border);">${scoreVal}</div>
       </div>`;
     });
   }
   benchHtml += `</div></div>`;
   layoutHtml += pitchHtml + benchHtml + `</div>`;
 
-  let scoreFooter = result && result.score ? `<div style="text-align:center; color:#94a3b8; font-size: 16px; margin-top:10px; font-weight:bold;">${escHtml(t('avgMetaXI'))} <strong style="color:#34d399; font-size: 18px;">${(result.score / 11).toFixed(2)}</strong></div>` : '';
+  let scoreFooter = result && result.score ? `<div style="text-align:center; color:var(--muted); font-size: 16px; margin-top:10px; font-weight:bold;">${escHtml(t('avgMetaXI'))} <strong style="color:var(--ok-fg); font-size: 18px;">${(result.score / 11).toFixed(2)}</strong></div>` : '';
   box.innerHTML = html + layoutHtml + scoreFooter;
 }
 
@@ -5313,20 +5130,20 @@ function renderInteractiveMap() {
   let html = `<div class="an-head" style="display:flex; justify-content:space-between; align-items:center; padding: 15px 20px;">
       <h2>${escHtml(tf('customTacticsN', { n: customSelectedSlots.length }))}</h2>
       <div style="display: flex; gap: 10px;">
-          <select id="xi-formation" onchange="handleFormationChange()" style="padding: 5px 10px; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 5px; font-weight: bold; cursor: pointer;">
+          <select id="xi-formation" onchange="handleFormationChange()" style="padding: 5px 10px; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 5px; font-weight: bold; cursor: pointer;">
               ${Object.keys(XI_FORMATIONS).map(f => `<option value="${f}">${f}</option>`).join('')}
               <option value="custom" selected>⚙️ ${escHtml(t('customTactics'))}</option>
           </select>
-          <button onclick="confirmCustomTactics()" ${!isReady ? 'disabled' : ''} style="padding: 6px 14px; background: ${isReady ? '#8b5cf6' : '#334155'}; color: #fff; border: none; border-radius: 6px; font-weight: bold; cursor: ${isReady ? 'pointer' : 'not-allowed'}; font-size: 13px;">${escHtml(t('confirmTactics'))}</button>
+          <button onclick="confirmCustomTactics()" ${!isReady ? 'disabled' : ''} style="padding: 6px 14px; background: ${isReady ? 'var(--accent2)' : 'var(--bg3)'}; color: ${isReady ? 'var(--on-accent2)' : 'var(--muted)'}; border: none; border-radius: 6px; font-weight: bold; cursor: ${isReady ? 'pointer' : 'not-allowed'}; font-size: 13px;">${escHtml(t('confirmTactics'))}</button>
       </div>
   </div>`;
 
-  let pitchHtml = `<div style="position:relative; width:100%; max-width:700px; height:780px; background-color:#12301c; margin:20px auto; border-radius:12px; border:2px solid #2a3441; overflow:hidden;">`;
+  let pitchHtml = `<div style="position:relative; width:100%; max-width:700px; height:780px; background-color:var(--pitch-bg); margin:20px auto; border-radius:12px; border:2px solid var(--border); overflow:hidden;">`;
   INTERACTIVE_MAP.forEach(slot => {
       const topPct = lineHeights[slot.line];
       const leftPct = sideWidths[slot.side] || 50;
       const isActivated = customSelectedSlots.some(s => s.line === slot.line && s.side === slot.side && s.role === slot.role);
-      const btnStyle = isActivated ? "background: #8b5cf6; color: #fff; border: 2px solid #c4b5fd;" : "background: rgba(15,23,42,0.6); color: #94a3b8; border: 2px dashed #475569;";
+      const btnStyle = isActivated ? "background: var(--accent2); color: var(--on-accent2); border: 2px solid var(--accent2-line);" : "background: var(--bg2); color: var(--muted); border: 2px dashed var(--pitch-dash);";
       pitchHtml += `<button onclick="toggleCustomSlot('${slot.line}', '${slot.side}', '${slot.role}')" style="position:absolute; top:${topPct}%; left:${leftPct}%; transform:translate(-50%, -50%); width:52px; height:42px; border-radius:8px; font-weight:bold; font-size: 10px; cursor:pointer; z-index:20; ${btnStyle}">${slot.label}</button>`;
   });
   pitchHtml += `</div>`;
@@ -5355,7 +5172,7 @@ function openMercatoModal() {
   if (!modal || !content) return;
   const myClub = (state.meta.myClub || '').toLowerCase();
   if (!myClub || !state.players.length) {
-    content.innerHTML = `<div style="text-align: center; color: #94a3b8; padding: 40px;">${escHtml(t('noClubOrEmpty'))}</div>`;
+    content.innerHTML = `<div style="text-align: center; color: var(--muted); padding: 40px;">${escHtml(t('noClubOrEmpty'))}</div>`;
     modal.classList.remove('hidden'); modal.style.display = 'flex'; return;
   }
 
@@ -5408,35 +5225,35 @@ function openMercatoModal() {
   });
 
   let html = `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-      <h3 style="color: #fff; margin: 0;">🎯 ${escHtml(t('mercatoPriority'))}</h3>
-      ${mercatoDismissed.size > 0 ? `<button onclick="resetMercatoDismissed()" style="background: #334155; color: #cbd5e1; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer;">🔄 ${escHtml(tf('resetDismissed', { n: mercatoDismissed.size }))}</button>` : ''}
+      <h3 style="color: var(--text); margin: 0;">🎯 ${escHtml(t('mercatoPriority'))}</h3>
+      ${mercatoDismissed.size > 0 ? `<button onclick="resetMercatoDismissed()" style="background: var(--bg3); color: var(--muted); border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer;">🔄 ${escHtml(tf('resetDismissed', { n: mercatoDismissed.size }))}</button>` : ''}
   </div>`;
 
   if (suggestions.length === 0) {
-    html += `<div style="text-align: center; color: #94a3b8; padding: 40px;">${escHtml(t('noTargets'))}</div>`;
+    html += `<div style="text-align: center; color: var(--muted); padding: 40px;">${escHtml(t('noTargets'))}</div>`;
   } else {
     html += suggestions.map(group => `
-      <div style="background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 10px;">
-          <span style="color: #34d399; font-weight: bold;">${escHtml(t('mercatoPos'))} ${escHtml(group.role)}</span>
-          <span style="font-size: 13px; color: #94a3b8;">${escHtml(t('mercatoStarter'))} <b style="color: #fff;">${escHtml(group.currentName)}</b> (${group.currentScore.toFixed(1)})</span>
+      <div style="background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px;">
+          <span style="color: var(--ok-fg); font-weight: bold;">${escHtml(t('mercatoPos'))} ${escHtml(group.role)}</span>
+          <span style="font-size: 13px; color: var(--muted);">${escHtml(t('mercatoStarter'))} <b style="color: var(--text);">${escHtml(group.currentName)}</b> (${group.currentScore.toFixed(1)})</span>
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
           ${group.targets.map(tgt => {
             const p = tgt.player, iObj = interestEstimate(p), feeObj = feeEstimate(p);
             const feeVal = feeObj.v ?? estValue(p).v ?? 0;
             const qpVal = (feeVal / 1e6) > 0 ? (tgt.dbScore / (feeVal / 1e6)).toFixed(2) : 'Max';
-            return `<div style="position: relative; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px;">
-              <button onclick="dismissMercatoTarget(${p.id})" style="position: absolute; top: 8px; right: 8px; background: none; border: none; color: #94a3b8; cursor: pointer;">✕</button>
-              <div style="font-weight: bold; color: #fff; cursor: pointer;" onclick="showDetail(state.players.find(x=>x.id===${p.id}))">${escHtml(p.name)}</div>
-              <div style="font-size: 13px; color: #94a3b8;">${escHtml(p.club || t('clubless'))} • ${getAge(p) || '?'} ${escHtml(t('yrs'))}</div>
-              <div style="font-size: 12px; color: #cbd5e1; margin-top: 6px;">
-                <div>${escHtml(t('priceLabel'))} <b style="color: #fff;">${fmtMoney(feeVal)}</b> | Q/P: <b style="color: #34d399;">${qpVal}</b></div>
-                <div>${escHtml(t('c_interest'))}: <b style="color: #38bdf8;">${iObj ? iObj.score : '?'}/100</b></div>
+            return `<div style="position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
+              <button onclick="dismissMercatoTarget(${p.id})" style="position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--muted); cursor: pointer;">✕</button>
+              <div style="font-weight: bold; color: var(--text); cursor: pointer;" onclick="showDetail(state.players.find(x=>x.id===${p.id}))">${escHtml(p.name)}</div>
+              <div style="font-size: 13px; color: var(--muted);">${escHtml(p.club || t('clubless'))} • ${getAge(p) || '?'} ${escHtml(t('yrs'))}</div>
+              <div style="font-size: 12px; color: var(--muted); margin-top: 6px;">
+                <div>${escHtml(t('priceLabel'))} <b style="color: var(--text);">${fmtMoney(feeVal)}</b> | Q/P: <b style="color: var(--ok-fg);">${qpVal}</b></div>
+                <div>${escHtml(t('c_interest'))}: <b style="color: var(--info-fg);">${iObj ? iObj.score : '?'}/100</b></div>
               </div>
               <div style="margin-top: 10px; display: flex; justify-content: space-between; font-size: 13px;">
                 <span>${escHtml(t('c_meta'))}: <b>${tgt.dbScore.toFixed(1)}</b></span>
-                <span style="color: #34d399; font-weight: bold;">+${tgt.improvement.toFixed(1)} pts</span>
+                <span style="color: var(--ok-fg); font-weight: bold;">+${tgt.improvement.toFixed(1)} pts</span>
               </div>
             </div>`;
           }).join('')}
@@ -5512,11 +5329,11 @@ function renderClubsView() {
   let html = `<div style="padding: 20px; max-width: 1400px; margin: 0 auto;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
       <h2>📊 ${escHtml(t('clubsTitle'))}</h2>
-      <input type="text" id="clubs-search-input" value="${escHtml(clubsSearchTerm)}" placeholder="${escHtml(t('clubsSearch'))}" oninput="onClubsSearchInput(this)" style="padding: 8px 14px; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 6px;">
+      <input type="text" id="clubs-search-input" value="${escHtml(clubsSearchTerm)}" placeholder="${escHtml(t('clubsSearch'))}" oninput="onClubsSearchInput(this)" style="padding: 8px 14px; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px;">
     </div>`;
 
   if (clubsByDiv.size === 0) {
-    box.innerHTML = html + `<div style="text-align: center; color: #94a3b8; padding: 40px;">${escHtml(t('noClubsFound'))}</div></div>`;
+    box.innerHTML = html + `<div style="text-align: center; color: var(--muted); padding: 40px;">${escHtml(t('noClubsFound'))}</div></div>`;
     return;
   }
 
@@ -5524,18 +5341,18 @@ function renderClubsView() {
     const divClubs = clubsByDiv.get(div.name);
     if (!divClubs || divClubs.length === 0) return;
     html += `<div style="margin-bottom: 30px;">
-      <div style="background: #0f172a; border: 1px solid #334155; padding: 12px 16px; display: flex; justify-content: space-between;">
-        <span style="font-weight: bold; color: #38bdf8;">🏆 ${escHtml(div.name === '__unknown_div__' ? t('divUnknown') : div.name)}</span>
-        <div style="display: flex; gap: 20px; font-size: 13px; color: #94a3b8;">
-          <span>${escHtml(t('clubsCount'))} <b style="color:#fff;">${divClubs.length}</b></span>
-          <span>${escHtml(t('avgMetaShort'))}: <b style="color: #34d399;">${div.avgMeta.toFixed(1)}</b></span>
-          <span>${escHtml(t('avgPaMetaShort'))}: <b style="color: #38bdf8;">${div.avgPaMeta.toFixed(1)}</b></span>
+      <div style="background: var(--bg); border: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between;">
+        <span style="font-weight: bold; color: var(--info-fg);">🏆 ${escHtml(div.name === '__unknown_div__' ? t('divUnknown') : div.name)}</span>
+        <div style="display: flex; gap: 20px; font-size: 13px; color: var(--muted);">
+          <span>${escHtml(t('clubsCount'))} <b style="color: var(--text);">${divClubs.length}</b></span>
+          <span>${escHtml(t('avgMetaShort'))}: <b style="color: var(--ok-fg);">${div.avgMeta.toFixed(1)}</b></span>
+          <span>${escHtml(t('avgPaMetaShort'))}: <b style="color: var(--info-fg);">${div.avgPaMeta.toFixed(1)}</b></span>
         </div>
       </div>
-      <div style="background: #1e293b; border: 1px solid #334155; overflow-x: auto;">
+      <div style="background: var(--bg2); border: 1px solid var(--border); overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 14px;">
           <thead>
-            <tr style="color: #64748b; border-bottom: 1px solid #334155; font-size: 12px; text-transform: uppercase;">
+            <tr style="color: var(--muted); border-bottom: 1px solid var(--border); font-size: 12px; text-transform: uppercase;">
               <th style="padding: 8px 14px;">${escHtml(t('c_club'))}</th>
               <th style="padding: 8px 14px; text-align: center;">${escHtml(t('proSquad'))}</th>
               <th style="padding: 8px 14px; text-align: center;">${escHtml(t('avgAgeCol'))}</th>
@@ -5552,17 +5369,17 @@ function renderClubsView() {
       // Clubloze spelers zijn geen echte club: daar valt niets op te filteren.
       const canFilter = c.name !== t('clubless');
       const nameCell = canFilter
-        ? `<td class="clubs-name" data-club="${escHtml(c.name)}" data-tip="${escHtml(t('filterClubMulti'))}" style="padding: 10px 14px; font-weight: bold; color: #fff; cursor: pointer;">${escHtml(c.name)}</td>`
-        : `<td style="padding: 10px 14px; font-weight: bold; color: #fff;">${escHtml(c.name)}</td>`;
+        ? `<td class="clubs-name" data-club="${escHtml(c.name)}" data-tip="${escHtml(t('filterClubMulti'))}" style="padding: 10px 14px; font-weight: bold; color: var(--text); cursor: pointer;">${escHtml(c.name)}</td>`
+        : `<td style="padding: 10px 14px; font-weight: bold; color: var(--text);">${escHtml(c.name)}</td>`;
 
-      html += `<tr style="border-bottom: 1px solid rgba(51,65,85,0.4); ${idx % 2 === 0 ? 'background: rgba(30,41,59,0.3);' : ''}">
+      html += `<tr style="border-bottom: 1px solid var(--border); ${idx % 2 === 0 ? 'background: var(--zebra-sim);' : ''}">
         ${nameCell}
-        <td style="padding: 10px 14px; text-align: center; color: #cbd5e1;">${c.count}</td>
-        <td style="padding: 10px 14px; text-align: center; color: #cbd5e1;">${c.avgAge ? c.avgAge.toFixed(1) : '–'}</td>
-        <td style="padding: 10px 14px; text-align: center;"><b style="color: #34d399;">${c.avgMeta.toFixed(1)}</b></td>
-        <td style="padding: 10px 14px; text-align: center;"><b style="color: #38bdf8;">${c.avgPaMeta.toFixed(1)}</b></td>
-        <td style="padding: 10px 14px; color: #cbd5e1; cursor: pointer;" ${topPlayerId ? `onclick="showDetail(state.players.find(x=>x.id===${topPlayerId}))"` : ''}>${escHtml(topPlayerName)}</td>
-        <td style="padding: 10px 14px; text-align: right; color: #fbbf24; font-weight: 500;">${fmtMoney(c.totalVal)}</td>
+        <td style="padding: 10px 14px; text-align: center; color: var(--muted);">${c.count}</td>
+        <td style="padding: 10px 14px; text-align: center; color: var(--muted);">${c.avgAge ? c.avgAge.toFixed(1) : '–'}</td>
+        <td style="padding: 10px 14px; text-align: center;"><b style="color: var(--ok-fg);">${c.avgMeta.toFixed(1)}</b></td>
+        <td style="padding: 10px 14px; text-align: center;"><b style="color: var(--info-fg);">${c.avgPaMeta.toFixed(1)}</b></td>
+        <td style="padding: 10px 14px; color: var(--muted); cursor: pointer;" ${topPlayerId ? `onclick="showDetail(state.players.find(x=>x.id===${topPlayerId}))"` : ''}>${escHtml(topPlayerName)}</td>
+        <td style="padding: 10px 14px; text-align: right; color: var(--warn); font-weight: 500;">${fmtMoney(c.totalVal)}</td>
       </tr>`;
     });
     html += `</tbody></table></div></div>`;
@@ -5724,11 +5541,12 @@ const SCATTER_AXES = {
   growth: { label: () => t('c_growth'), get: p => caGrowth(p), fmt: v => (v > 0 ? '+' : '') + v },
   interest: { label: () => t('c_interest'), get: p => (interestEstimate(p) || {}).score },
 };
+// Kleuren komen uit het thema (style.css): varName wordt bij het tekenen opgezocht.
 const SCATTER_GROUPS = [
-  { id: 'GK', pos: ['GK'], color: '#f0cf6a' },
-  { id: 'DEF', pos: ['DC', 'DL', 'DR', 'WBL', 'WBR'], color: '#5a9fe8' },
-  { id: 'MID', pos: ['DM', 'MC', 'ML', 'MR'], color: '#34d399' },
-  { id: 'ATT', pos: ['AMC', 'AML', 'AMR', 'ST'], color: '#e08a8a' },
+  { id: 'GK', pos: ['GK'], varName: '--sc-gk' },
+  { id: 'DEF', pos: ['DC', 'DL', 'DR', 'WBL', 'WBR'], varName: '--sc-def' },
+  { id: 'MID', pos: ['DM', 'MC', 'ML', 'MR'], varName: '--sc-mid' },
+  { id: 'ATT', pos: ['AMC', 'AML', 'AMR', 'ST'], varName: '--sc-att' },
 ];
 const scatterAxis = { x: 'age', y: 'ca' };
 let scatterHit = [];
@@ -5745,7 +5563,7 @@ function scatterHtml() {
         Y <select id="sc-y">${opts(scatterAxis.y)}</select></span></div>
     <canvas id="sc-canvas" class="sc-canvas" height="320"></canvas>
     <div class="sc-legend">${SCATTER_GROUPS.map(g =>
-      `<span class="sc-lg"><i style="background:${g.color}"></i>${escHtml(t('sg_' + g.id))}</span>`).join('')}</div>
+      `<span class="sc-lg"><i style="background:var(${g.varName})"></i>${escHtml(t('sg_' + g.id))}</span>`).join('')}</div>
   </div>`;
 }
 function drawScatter() {
@@ -5770,10 +5588,13 @@ function drawScatter() {
   const ctx = cv.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  // themakleuren één keer ophalen: de keuze in de instellingen bepaalt de tinten
+  const cMu = cssVar('--muted'), cBd = cssVar('--border');
+  const cGrp = new Map(SCATTER_GROUPS.map(g => [g.id, cssVar(g.varName)]));
   const padL = 46, padB = 22, padT = 12, padR = 12;
   scatterHit = [];
   if (!vals.length) {
-    ctx.fillStyle = '#7d8b9c'; ctx.font = '13px system-ui, sans-serif';
+    ctx.fillStyle = cMu; ctx.font = '13px system-ui, sans-serif';
     ctx.fillText(t('scatterEmpty'), padL, 44);
     return;
   }
@@ -5786,9 +5607,9 @@ function drawScatter() {
   if (y1 === y0) { y0 -= 1; y1 += 1; }
   const sx = v => padL + (v - x0) / (x1 - x0) * (w - padL - padR);
   const sy = v => h - padB - (v - y0) / (y1 - y0) * (h - padT - padB);
-  ctx.strokeStyle = '#2a3441'; ctx.lineWidth = 1;
+  ctx.strokeStyle = cBd; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB); ctx.stroke();
-  ctx.fillStyle = '#7d8b9c'; ctx.font = '11px system-ui, sans-serif';
+  ctx.fillStyle = cMu; ctx.font = '11px system-ui, sans-serif';
   const num = v => Math.abs(v) >= 1e6 ? fmtMoney(v) : String(Math.round(v * 10) / 10);
   ctx.fillText(num(x0), padL, h - 6);
   ctx.textAlign = 'right'; ctx.fillText(num(x1), w - padR, h - 6);
@@ -5798,7 +5619,7 @@ function drawScatter() {
   ctx.textAlign = 'center'; ctx.fillText(ax.label(), (padL + w - padR) / 2, h - 4); ctx.textAlign = 'left';
   for (const v of vals) {
     const sxp = sx(v.x), syp = sy(v.y);
-    ctx.fillStyle = scatterGroup(v.p).color;
+    ctx.fillStyle = cGrp.get(scatterGroup(v.p).id) || cMu;
     ctx.globalAlpha = 0.55;
     ctx.beginPath(); ctx.arc(sxp, syp, 2.4, 0, 6.2832); ctx.fill();
     scatterHit.push({ p: v.p, sx: sxp, sy: syp });
@@ -5934,6 +5755,22 @@ $('f-hist-period').addEventListener('change', async () => {
 });
 $('btn-adv').onclick = advDialog;
 $('f-staffrole').addEventListener('change', applyFilters);
+// Staf-lijst: kiest welke kolomset de staftabel toont (trainingssterren of een
+// attribuutgroep + mentaal). Elke lijst bewaart eigen kolomvolgorde, verberging en
+// breedtes (via modeKey/colCfg/colW); de keuze zelf staat in localStorage.
+$('f-stafflist').addEventListener('change', () => {
+  state.staffList = $('f-stafflist').value;
+  try { localStorage.setItem('fmss27_stafflist', state.staffList); } catch { }
+  if (state.mode !== 'staff') return;
+  // De sorteersleutel kan in de nieuwe lijst ontbreken (bv. een sterrenkolom): val terug op CA.
+  const cols = activeCols();
+  if (!cols.some(c => c.key === state.sortKey)) {
+    state.sortKey = cols.some(c => c.key === 'ca') ? 'ca' : 'wage';
+    state.sortDir = -1;
+    sortRows();
+  }
+  renderTable();
+});
 // Trainingssterren-filter (staf): categorie kiezen zet de minimumster op 0.5★ als die nog
 // leeg staat, en een minimumster zonder categorie kiest de eerste categorie — zo doet
 // elke keuze meteen iets.
@@ -6013,57 +5850,10 @@ $('btn-clear').onclick = () => {
 $('btn-sidebar').onclick = () => document.body.classList.toggle('sidebar-collapsed');
 $('btn-export').onclick = exportShortlist;
 $('btn-export-fm').onclick = exportShortlistFm;
-$('btn-coffee').onclick = openKofi;
-$('btn-report').onclick = reportBug;
-$('es-report').onclick = reportBug;
 $('btn-notes-export').onclick = exportNotes;
 $('btn-notes-import').onclick = importNotes;
 $('btn-backup-export').onclick = exportBackup;
 $('btn-backup-import').onclick = importBackup;
-// Handmatige update-check in Instellingen, naast de stille 20-uurs autocheck.
-// Resultaat verschijnt als notitie onder de knop; een gevonden update toont
-// bovendien het gewone update-pilletje in de topbar (zelfde vervolgflow).
-$('btn-updcheck').onclick = async () => {
-  const btn = $('btn-updcheck'), note = $('upd-note');
-  note.textContent = 'Local FM27 build: automatic updates disabled.'; return;
-  btn.disabled = true;
-  note.textContent = t('updChecking');
-  try {
-    const r = await checkUpdate(true);
-    note.textContent = r && r.newer ? tf('updFound', { v: r.tag }) : tf('updNone', { v: APP_VERSION });
-  } catch (e) {
-    console.error('update-check:', e);
-    note.textContent = t('updCheckErr');
-  }
-  btn.disabled = false;
-};
-checkUpdate();
-
-// Ko-fi-glow: het koffie-icoon pulseert even zacht op het moment dat de tool je net iets
-// heeft opgeleverd (spelerskaart opgeslagen, shortlist geexporteerd). Hooguit één keer per
-// dag, 12 seconden, daarna vanzelf stil. Klikken op het icoon opent Ko-fi en dooft hem.
-//
-// De vorige versie hing aan een willekeurige timer 20-90 s na het opstarten en ging uit na
-// vier klikken ergens in de app. In een tool waarin je constant sorteert en profielen opent
-// haal je die vier binnen enkele seconden, precies in dat tijdvak: de gloed was daardoor in
-// de praktijk nooit langer dan een moment zichtbaar (26-07 nagemeten).
-function coffeeGlow() {
-  if (kofiOff()) return;   // "vraag het niet meer" geldt ook voor de gloed
-  const last = +localStorage.getItem('fmss27_glow_at') || 0;
-  if (Date.now() - last < 24 * 3600e3) return;
-  // Nooit twee vragen tegelijk: staat het seizoensrapport open, dan blijft het icoon stil.
-  const dn = $('donate-nudge');
-  if (dn && !dn.classList.contains('hidden')) return;
-  localStorage.setItem('fmss27_glow_at', String(Date.now()));
-  const btn = $('btn-coffee');
-  if (!btn) return;
-  btn.classList.add('glow');
-  const stop = () => { btn.classList.remove('glow'); btn.removeEventListener('click', stop); };
-  btn.addEventListener('click', stop);
-  setTimeout(stop, 12e3);
-}
-// Supporter-staat (goudkleurig icoon) overleeft herstarts.
-if (localStorage.getItem('fmss27_supporter') === '1') $('btn-coffee').classList.add('supporter');
 checkSetupState();
 
 // inklapbare filtersecties (voorkeur onthouden)
@@ -6143,6 +5933,16 @@ $('sel-wageper').addEventListener('change', () => {
   localStorage.setItem('fmss27_wageper', state.wagePer);
   applyLang();   // kolomkop, filterlabel, profiel en tabel volgen de nieuwe periode
 });
+// thema-dropdown (style.css: :root[data-theme="light-mocha"])
+function applyTheme() { document.documentElement.dataset.theme = state.theme; }
+$('sel-theme').value = state.theme;
+$('sel-theme').addEventListener('change', () => {
+  state.theme = $('sel-theme').value === 'light-mocha' ? 'light-mocha' : 'dark';
+  localStorage.setItem('fmss27_theme', state.theme);
+  applyTheme();
+  // De spreidingsgrafiek tekent op canvas: opnieuw tekenen zodat de nieuwe kleuren meetellen.
+  if (state.mode === 'analysis') renderAnalysis();
+});
 // taal-dropdown
 $('sel-lang').value = state.lang;
 $('sel-lang').addEventListener('change', () => {
@@ -6207,7 +6007,7 @@ $('btn-fetch').onclick = async () => {
   const b = $('banner');
   try {
     const st = await (await fetch('/api/fmstatus')).json();
-    if (st.error || st.readerInstalled === false) { b.className='scanning error'; b.innerHTML=bannerMsg('warning', escHtml(st.error || 'Reader missing. Re-extract FMSuperScout or rebuild it (see reader/README.md).')); b.onclick=null; return; }
+    if (st.error || st.readerInstalled === false) { b.className='scanning error'; b.innerHTML=bannerMsg('warning', escHtml(st.error || 'Reader missing. Re-extract FMMetaScout or rebuild it (see reader/README.md).')); b.onclick=null; return; }
     if (!st.running) { b.className = 'scanning error'; b.innerHTML = bannerMsg('warning', t('fmNotRunning')); b.onclick = null; return; }
     cancelDumpLoad();
     const response = await fetch('/api/refresh', { method: 'POST' });
@@ -6227,9 +6027,8 @@ $('btn-fetch').onclick = async () => {
         fetchPending = false;
         b.className = 'scanning error';
         // Structureel niet opgepikt = vrijwel altijd de FM-zelfherstart die de mod-laag
-        // eruit gooit (TROUBLESHOOTING.md 4d) → link direct naar de fix.
-        b.innerHTML = bannerMsg('warning', t('reqNoPickup')) +
-          ` <a href="${REPO_URL}/blob/main/README.md#-troubleshooting" target="_blank" rel="noopener">${escHtml(t('reqNoPickupMore'))}</a>`;
+        // eruit gooit (TROUBLESHOOTING.md 4d).
+        b.innerHTML = bannerMsg('warning', t('reqNoPickup'));
         b.onclick = () => { b.className = 'hidden'; };
       } catch { }
     }, 15000);
@@ -6280,13 +6079,11 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
   // ?-helpteksten tonen via de eigen app-tooltip (zie initHelpTip), niet meer via title.
   $('f-name').placeholder = t('searchph');
-  $('btn-coffee').title = t('donateBtn');
   // Max. loon-label draagt de gekozen salarisperiode (de generieke data-i18n-pass hierboven
   // zette alleen de kale tekst).
   const mw = document.querySelector('[data-i18n="maxwage"]');
   if (mw) mw.textContent = t('maxwage') + ' ' + wageSuf();
-  $('set-version').textContent = 'FMSuperScout v' + APP_VERSION;
-  $('upd-note').textContent = '';   // checkresultaat is een momentopname in de oude taal
+  $('set-version').textContent = APP_NAME + ' v' + APP_VERSION;
   updateAdvBtn();
   renderDumpInfo();
   renderClubBadge();
@@ -6333,6 +6130,7 @@ function setMode(mode) {
 
   $('fg-pitch').style.display = mode === 'staff' || isCustomView ? 'none' : '';
   $('fg-staffrole').style.display = mode === 'staff' ? '' : 'none';
+  $('fg-stafflist').style.display = mode === 'staff' ? '' : 'none';
   $('fg-training').style.display = mode === 'staff' ? '' : 'none';
   buildGenderFilter();
   $('fg-role').style.display = mode === 'staff' || isCustomView ? 'none' : '';
@@ -6485,7 +6283,10 @@ initHeartbeat();
 buildPitch();
 $('btn-pos-all').onclick = selectAllPositions;
 $('btn-pos-none').onclick = clearAllPositions;
+state.staffList = staffListKey();          // ongeldige opgeslagen waarde → standaardlijst
+$('f-stafflist').value = state.staffList;
 restoreTrainingOpts();
+applyTheme();
 applyLang();
 document.body.classList.toggle('hide-capa', state.hideCapa);
 document.body.classList.toggle('hide-meta', state.hideMeta);

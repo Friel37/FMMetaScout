@@ -1,12 +1,15 @@
 {
-  "name": "fmsuperscout",
+  "name": "fmmetascout",
   "version": "1.5.0-fm27.2",
   "private": true,
   "description": "Local read-only scouting viewer for Steam Football Manager 27",
   "scripts": {
     "start": "node app/server.js",
     "test": "node --test test/*.test.js",
-    "test:reader": "dotnet run --project test/ReaderTests.csproj"
+    "test:reader": "dotnet run --project test/ReaderTests.csproj",
+    "build:icon": "pwsh -NoProfile -ExecutionPolicy Bypass -File tools/make-icon.ps1",
+    "build:launcher": "pwsh -NoProfile -ExecutionPolicy Bypass -File tools/build-launcher.ps1",
+    "release": "pwsh -NoProfile -ExecutionPolicy Bypass -File tools/build-release.ps1"
   },
   "license": "MIT"
 }

@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist "dist\runtime\node.exe" (
- echo Run tools\setup-local.ps1 -NodeExe path\to\node.exe first.
+ echo dist\runtime\node.exe is missing. Re-extract FMMetaScout, or run: node app\server.js
  pause
  exit /b 1
 )

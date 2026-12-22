@@ -1,5 +1,10 @@
 # FMSuperScout.Reader — C# source
 
+> The reader keeps the historical assembly name `FMSuperScout.Reader` (and its `FMSuperScout`
+> namespace) because the binary shipped in `dist\reader\` is built under that name and the app
+> launches `dist\reader\FMSuperScout.Reader.exe`. Renaming it means a rebuild **and** updating the
+> exe name in `app\server.js`, the messages in `app\reader-process.js` and `dist\reader\` itself.
+
 This folder is the source code of the external .NET 10 reader (`FMSuperScout.Reader.exe`) that
 `dist\reader\` ships. It was recovered from the shipped binary and then changed for performance:
 

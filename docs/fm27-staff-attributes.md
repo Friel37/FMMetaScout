@@ -194,3 +194,9 @@ Cross-checks from the validated witnesses:
 Limits: the formula and weights are a viewer-side reconstruction, not read from FM memory. Dual
 role and workload have no dump field; they are simulation controls in the staff sidebar *Training*
 section and the staff profile box, persisted as `fmss27_tr_dual` / `fmss27_tr_time` in localStorage.
+
+The staff table's *Staff list* dropdown (`f-stafflist`) switches the columns after PA between the
+nine star columns above (default, `train`) and the raw attribute groups of `STAFF_ATTR_GROUPS`:
+Coaching + Mental (`coach`), Knowledge + Mental (`knowledge`) and Medical + Mental (`medical`).
+The choice is persisted as `fmss27_stafflist`; each list keeps its own column order, hidden set
+and widths.

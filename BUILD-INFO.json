@@ -1,7 +1,7 @@
 ﻿{
+    "name":  "FMMetaScout",
     "version":  "1.5.0-fm27.2",
     "sdk":  "10.0.403",
-    "source":  "https://github.com/Laurentiu-Andronache/FMSuperScout",
     "target":  "win-x64",
     "nodeVersion":  "v24.22.2",
     "selfContained":  true,

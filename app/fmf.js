@@ -20,7 +20,7 @@ const IMG = Buffer.from('01000000000000000000', 'hex');
 // FM-shortlist als sjabloon in de map staat.
 const DEFAULT_TEMPLATE = {
   slfHead: Buffer.from('0301666c732e02000191e72700', 'hex'),
-  aomTail: Buffer.concat([Buffer.alloc(10), Buffer.alloc(16, 0xff), lstr('FMSuperScout'),
+  aomTail: Buffer.concat([Buffer.alloc(10), Buffer.alloc(16, 0xff), lstr('FMMetaScout'),
     Buffer.from('02000100027d228402010010010b6352600b0a946d17', 'hex')]),
 };
 

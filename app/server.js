@@ -1,10 +1,8 @@
-// FMSuperScout — lokale server (geen dependencies nodig)
-// Serveert de web-app en de meest recente data-dump van de BepInEx-plugin.
+// FMMetaScout — lokale server (geen dependencies nodig)
+// Serveert de web-app en de meest recente data-dump van de FM27-reader.
 'use strict';
 
 const http = require('http');
-const https = require('https');
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -24,7 +22,7 @@ const DATA_DIR = path.join(
 // (90s): browsers knijpen timers in een achtergrondvenster af tot ~1×/min, en een te
 // strakke drempel liet de server dan tijdens het spelen sneuvelen → "Nieuwe data" gaf
 // daarna een fout omdat de server weg was. Elke API-aanvraag telt ook als teken van leven.
-const APP_MODE = process.env.FMSS_APP === '1';
+const APP_MODE = process.env.FMMS_APP === '1';
 let lastBeat = Date.now();
 let pendingExit = null;
 if (APP_MODE) {
@@ -42,77 +40,6 @@ const MIME = {
   '.png': 'image/png',
   '.woff2': 'font/woff2',
 };
-
-// ---------- zelf-update ----------
-// POST /api/update-install downloadt de nieuwste Setup.exe uit onze GitHub-release,
-// verifieert de SHA-256 tegen het .sha256-asset uit dezelfde release en start dan de
-// installer. Daarna stopt de server zichzelf, zodat de installer node.exe en de
-// app-bestanden kan vervangen. GET /api/update-status geeft de voortgang aan de pagina.
-let updState = { phase: 'idle' };
-
-function httpsGet(url, redirects = 5) {
-  return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': 'FMSuperScout-updater' }, timeout: 30000 }, res => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
-        res.resume();
-        resolve(httpsGet(res.headers.location, redirects - 1));
-      } else if (res.statusCode !== 200) {
-        res.resume(); reject(new Error('HTTP ' + res.statusCode));
-      } else resolve(res);
-    }).on('error', reject);
-    // Zonder time-out blijft de update-pill eeuwig op "downloaden" hangen bij een
-    // stille verbinding; nu valt hij netjes terug op de releasepagina-link.
-    req.on('timeout', () => req.destroy(new Error('netwerk-time-out')));
-  });
-}
-async function readAll(res) { const chunks = []; for await (const c of res) chunks.push(c); return Buffer.concat(chunks); }
-
-async function runUpdate() {
-  updState = { phase: 'downloading', pct: 0 };
-  const rel = JSON.parse((await readAll(await httpsGet('https://api.github.com/repos/mavarobli/FMSuperScout/releases/latest'))).toString('utf8'));
-  const exeAsset = (rel.assets || []).find(a => a.name === 'FMSuperScout-Setup.exe');
-  const shaAsset = (rel.assets || []).find(a => a.name === 'FMSuperScout-Setup.exe.sha256');
-  // Zonder hash-asset niet installeren: de hash-check is de enige integriteitscontrole.
-  if (!exeAsset || !shaAsset) throw new Error('Release-assets onvolledig (exe of .sha256 ontbreekt)');
-
-  const dir = path.join(DATA_DIR, 'update');
-  fs.mkdirSync(dir, { recursive: true });
-  const exePath = path.join(dir, 'FMSuperScout-Setup.exe');
-  const res = await httpsGet(exeAsset.browser_download_url);
-  const total = Number(res.headers['content-length']) || exeAsset.size || 0;
-  const hash = crypto.createHash('sha256');
-  let got = 0;
-  const out = fs.createWriteStream(exePath);
-  await new Promise((resolve, reject) => {
-    res.on('data', c => {
-      got += c.length; hash.update(c);
-      if (total) updState = { phase: 'downloading', pct: Math.min(99, Math.round(100 * got / total)) };
-    });
-    res.pipe(out);
-    out.on('finish', resolve);
-    res.on('error', reject); out.on('error', reject);
-  });
-
-  updState = { phase: 'verifying' };
-  const expect = (await readAll(await httpsGet(shaAsset.browser_download_url))).toString('utf8').trim().split(/\s+/)[0].toLowerCase();
-  if (hash.digest('hex') !== expect) {
-    try { fs.unlinkSync(exePath); } catch { }
-    throw new Error('SHA-256 komt niet overeen, download verwijderd');
-  }
-
-  updState = { phase: 'launching' };
-  // 'spawn'-event afwachten: pas als Windows het proces echt gestart heeft mag de
-  // server zichzelf afsluiten. Een spawn-fout (SmartScreen-block, ontbrekend bestand)
-  // wordt zo een nette foutstatus in plaats van een app die zomaar verdwijnt.
-  await new Promise((resolve, reject) => {
-    const child = spawn(exePath, [], { detached: true, stdio: 'ignore' });
-    child.once('spawn', () => { child.unref(); resolve(); });
-    child.once('error', reject);
-  });
-  // Korte adempauze zodat de pagina de eindstatus nog kan ophalen, dan vrij baan
-  // voor de installer (die node.exe moet kunnen vervangen).
-  setTimeout(() => { console.log('Installer gestart, server stopt voor de update.'); process.exit(0); }, 1500);
-}
 
 // ---------- ontwikkel-historie (trends) ----------
 // De app stuurt na elke geladen dump een compacte momentopname (uid → [ca, pa, waarde, attributen]).
@@ -274,7 +201,7 @@ function latestDump() {
 const fmf = require('./fmf');
 let shortlistDirCache = null;
 function shortlistDir(cb) {
-  if (process.env.FMSS_SHORTLIST_DIR) return cb(process.env.FMSS_SHORTLIST_DIR);
+  if (process.env.FMMS_SHORTLIST_DIR) return cb(process.env.FMMS_SHORTLIST_DIR);
   if (shortlistDirCache) return cb(shortlistDirCache);
   execFile('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', 'Personal'],
     { windowsHide: true, timeout: 5000 }, (err, out) => {
@@ -334,16 +261,13 @@ const server = http.createServer((req, res) => {
   // Cross-site-bescherming bovenop de Host-check: een externe website die met fetch()
   // naar localhost praat stuurt zijn eigen Origin mee — alles wat niet van onze eigen
   // pagina komt (geen Origin = same-origin navigatie, of een localhost-Origin) ketst af.
-  // Zonder dit kon een kwaadwillende site een update-install of dump triggeren.
+  // Zonder dit kon een kwaadwillende site een scan of dump triggeren.
   const origin = String(req.headers.origin || '').toLowerCase();
   if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     res.writeHead(403); res.end('Forbidden');
     return;
   }
   const url = new URL(req.url, `http://localhost:${PORT}`);
-  if (['/api/version-check','/api/update-install','/api/update-status'].includes(url.pathname)) {
-    res.writeHead(410, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'Automatic updates are disabled for this local FM27 build.'}));return;
-  }
   // Elke aanvraag is een teken dat het venster nog leeft (naast de expliciete heartbeat),
   // behalve het afscheidsbeacon zelf.
   if (url.pathname !== '/api/bye') lastBeat = Date.now();
@@ -399,36 +323,6 @@ const server = http.createServer((req, res) => {
     } catch { }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ db }));
-    return;
-  }
-
-  if (url.pathname === '/api/version-check') {
-    // Update-check via het version.json-asset van de laatste release, server-side (de
-    // asset-CDN staat geen browser-CORS toe). Functioneel gelijk aan de API-call, maar
-    // asset-downloads hebben een publieke download-teller: checks per dag zijn zo
-    // anoniem af te lezen als maat voor actieve installaties. Geen asset (oudere
-    // release) of netwerkfout? 404, en de app valt terug op de gewone API-call.
-    (async () => {
-      try {
-        const buf = await readAll(await httpsGet('https://github.com/mavarobli/FMSuperScout/releases/latest/download/version.json'));
-        const tag = String(JSON.parse(buf.toString('utf8')).tag || '');
-        if (!/^v\d/.test(tag)) throw new Error('geen tag in version.json');
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ tag }));
-      } catch { res.writeHead(404); res.end(); }
-    })();
-    return;
-  }
-
-  if (url.pathname === '/api/diagnostics') {
-    // diagnostics.txt van de plugin, voor het voorgevulde GitHub-issue: de kopregels
-    // (leesbron, geheugen, fase-timing) maken een rapport zelfvoorzienend — gebruikers
-    // vergeten het bestand zelf vaak bij te voegen.
-    try {
-      const txt = fs.readFileSync(path.join(DATA_DIR, 'diagnostics.txt'), 'utf8');
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end(txt);
-    } catch { res.writeHead(404); res.end(); }
     return;
   }
 
@@ -534,20 +428,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (url.pathname === '/api/update-install' && req.method === 'POST') {
-    if (updState.phase === 'idle' || updState.phase === 'error')
-      runUpdate().catch(e => { updState = { phase: 'error', error: String(e.message || e) }; });
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true }));
-    return;
-  }
-
-  if (url.pathname === '/api/update-status') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(updState));
-    return;
-  }
-
   if (url.pathname === '/api/dump') {
     const dump = latestDump();
     if (!dump) {
@@ -626,7 +506,7 @@ server.on('error', err => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`FMSuperScout draait op ${URL_LOCAL}`);
+  console.log(`FMMetaScout draait op ${URL_LOCAL}`);
   console.log(`Data-map: ${DATA_DIR}`);
   if (APP_MODE) openApp();
 });

@@ -1,13 +1,25 @@
 <p align="center">
-  <img src="app/logo.svg" width="96" height="96" alt="FMSuperScout logo">
+  <img src="app/logo.svg" width="96" height="96" alt="FMMetaScout logo">
 </p>
 
-<h1 align="center">FMSuperScout <sub>for FM27</sub></h1>
+<h1 align="center">FMMetaScout <sub>for FM27</sub></h1>
 
 <p align="center">
-  <strong>Football Manager 27 scouting — local, read-only, and fast.</strong><br>
+  <strong>Football Manager 27 scouting — local, read-only, and built around the meta.</strong><br>
   Pull the entire database out of your FM27 save and explore it in a full-featured web app:<br>
-  real CA/PA, hidden attributes, development over time, squad &amp; contract tools, FM27 staff ratings, notes and more.
+  real CA/PA, hidden attributes, positional meta scores, development over time, staff training stars, notes and squad tools.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Friel37/FMMetaScout/releases/latest"><strong>Download</strong></a>
+  ·
+  <a href="#-how-this-differs-from-fmsuperscout">How it differs</a>
+  ·
+  <a href="#-quick-start">Quick start</a>
+  ·
+  <a href="#-feature-tour">Features</a>
+  ·
+  <a href="#-credits--lineage">Credits</a>
 </p>
 
 <p align="center">
@@ -19,17 +31,6 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
-<p align="center">
-  <a href="#-why-this-fork">Why this fork</a> ·
-  <a href="#-speed">Speed</a> ·
-  <a href="#-feature-tour">Features</a> ·
-  <a href="#-supported-fm27-build">Supported build</a> ·
-  <a href="#-quick-start">Quick start</a> ·
-  <a href="#-data-privacy--safety">Data &amp; safety</a> ·
-  <a href="#-troubleshooting">Troubleshooting</a> ·
-  <a href="#-credits--lineage">Credits</a>
-</p>
-
 ---
 
 Press **New data** with FM27 running and the whole loaded database — every player, staff member and club — is exported read-only from the game's memory into a local JSON dump, and the viewer loads it automatically. Nothing is written to your game folder, no plugin or BepInEx is involved, no F9 hotkey is needed, and nothing leaves your PC: the local server only listens on `127.0.0.1:8765`.
@@ -37,46 +38,56 @@ Press **New data** with FM27 running and the whole loaded database — every pla
 On a 256,000-player / 67,000-staff save (390 MB dump) the export takes **about 7 seconds** end-to-end; the viewer then gives you instant search, filters, profiles, growth tracking, squad tools and exports.
 
 > [!NOTE]
-> **Credits first:** FMSuperScout was created by **[mavarobli](https://github.com/mavarobli/FMSuperScout)** and is a genuinely great piece of work. This repository is an FM27-first derivative that has gone its own way: no in-game plugin, a pinned FM27-only reader that now ships as open C# source, a rebuilt and much faster export path, and a large set of new scouting and quality-of-life features. If you play FM26, use a Mac, or prefer the original installer, go and use [the original project](https://github.com/mavarobli/FMSuperScout) — and consider [buying its author a coffee](https://ko-fi.com/fmsuperscout). Full credit and lineage details are at the [bottom](#-credits--lineage).
+> **Credit where it is due.** FMMetaScout is a derivative of **[FMSuperScout](https://github.com/mavarobli/FMSuperScout)** by **[mavarobli](https://github.com/mavarobli)** — a genuinely excellent open-source scout. Growth tracking, the intake radar, the original meta-score idea, PA meta, player cards, comparison, squad analysis, shortlists, saved presets and the four-language UI all started there. If you play FM26, use a Mac, or want the original installer and update flow, use [the original project](https://github.com/mavarobli/FMSuperScout) and consider [buying its author a coffee](https://ko-fi.com/fmsuperscout). Full lineage is at the [bottom](#-credits--lineage).
 
-<!-- Screenshots: drop PNGs in docs/img/ (players table, profile, staff training ratings, analysis) and embed them here or below. -->
+<p align="center">
+  <img src="docs/img/players.png" alt="FMMetaScout player table: 256,387 results with CA, PA, Meta, PA Meta, value and wage" width="92%">
+</p>
+<p align="center"><sub>The full loaded database in one table: real CA/PA, positional Meta and PA Meta, value, wage and contract.</sub></p>
 
 ---
 
-## 🧭 Why this fork
+## 🧭 How this differs from FMSuperScout
 
-The original FMSuperScout proved that pulling the FM database into a local viewer beats clicking through menus. This fork keeps everything that made it good — growth tracking, intake radar, meta score, PA meta, player cards, roles, comparison, squad analysis, shortlist, saved presets, four languages — and then takes a different route.
+FMMetaScout keeps the original idea — pull the FM database into a local viewer instead of clicking through menus — and then takes a different route for **current FM27 on Windows**.
 
-**Own route / architecture**
-
-| | Classic FMSuperScout (upstream) | This FM27 fork |
+| | [FMSuperScout](https://github.com/mavarobli/FMSuperScout) (original) | FMMetaScout |
 |---|---|---|
-| **Game target** | FM26 + FM27, Windows + macOS | **FM27 only**, Windows x64, pinned to Steam App `4530370`, build `27314995` / `27.2.1+2536568` |
-| **Reading the game** | Windows scanner / macOS module, F9 hotkey, installer | **Standalone external .NET 10 reader** (`dist\reader\`, source in `reader\`). No plugin, no BepInEx, no hotkey, no game-folder files. Click **New data** in the viewer while FM stays open |
-| **Distribution** | `Setup.exe` installer / `.dmg`, Start-menu app, self-update | **Portable ZIP** — this repo *is* the app (bundled Node + .NET runtime, two launchers). No installer, no admin rights, no auto-update |
-| **Build safety** | — | Hard build gate (Steam build **and** `game_plugin.dll` version), per-record layout self-check, array identity check, single-instance mutex and a documented [re-pin workflow](docs/fm27-build-coupling.md) |
-| **Reader** | — | Source recovered and shipped in [`reader\`](reader/README.md), rebuilt with a 4 KB page-window cache: **91 s → 6–7 s** ([details](docs/reader-performance.md)) |
-| **Updates** | Daily check + one-click installer | **Manual by design** (replace the folder). Automatic upstream updates are disabled because those installers target the FM26 plugin |
+| **Game target** | FM26 + FM27 (docs currently list 27.0 / 27.1), Windows + macOS | **FM27 only**, Windows x64, pinned to Steam build `27314995` / `27.2.1+2536568` |
+| **Reading the game** | Windows scanner / Mac module; **F9** or **New data** | Standalone external reader. Click **New data** while FM stays open. No plugin, no hotkey, no game-folder files |
+| **Meta score** | One outfield weighting plus a goalkeeper table | **Positional FM27 weights** for ST, AM/W, WB/FB, CB and DM/CM, plus GK — a centre-back and a striker are scored on the attributes that actually matter for that job |
+| **Staff** | Role, preferred job and suitability | **FM27 training star ratings** across nine categories, with dual-role and workload simulation, plus Authority / Adaptability |
+| **Squad tools** | Squad analysis, comparison, shortlist | Adds **Best XI**, **contract & wage planner**, **spread chart**, **transfer report**, **clubs & divisions** browser |
+| **Scouting workflow** | Filters, presets, CSV shortlist | Adds **notes & tags**, **similar players**, **Export to FM27** (`.fmf` shortlist), current-view CSV, backup/restore |
+| **Look & launch** | Installer / `.dmg`, optional auto-update | Per-user installer **or** portable ZIP, chromeless Edge app window, Dark or **Light Mocha** theme, manual updates |
 
-**New or rebuilt in this fork**
+### Added in FMMetaScout
 
-- **FM27 staff suite** — estimated **training star ratings** per FM27 training category (nine categories, attribute weighting, half-star thresholds), with *Dual role* and *Workload %* simulation inputs, sortable columns, a **Training** filter section and a breakdown in the staff profile. The staff attribute map was extended for FM27 (`Authority`, `Adaptability`, legacy GK keys dropped) and the staff UI regroups attributes. See [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
-- **Women's football** — scan the men's database, the women's database, or both (Settings → Database, applied on the next export), with a gender filter in the sidebar when scanning both.
-- **Notes & tags** — private scouting notes (up to 4,000 characters) and tags (`buy`, `loan`, `watch`, `sell`, `doubt`, `no`) per player, stored in your browser, surviving new scans, with a notes column, a note filter, two CSV columns and JSON export/import.
-- **Similar players** — from any profile, find the closest players by weighted attribute distance using the same FM27 positional weights as the meta score (pre-filtered on position group, age ±4 and PA ±25).
-- **Best XI & squad analysis** — optimal XI per formation with bench, and a per-position-group depth / age / CA / succession analysis.
-- **Contract & wage planner** — expiry buckets (≤ 6 months, 6–12 months, 1–2 years, 2+ years), wage bill, wages freed in the next 12 months, and one-click filters per bucket.
-- **Clubs & divisions browser** — every club grouped by division, drill-down filtering, and shift-click multi-club selection.
-- **Spread chart** — scatter up to 2,500 filtered players across selectable axes (CA, PA, age, value, meta, growth, interest); click a dot to open the profile.
-- **Transfer report** — improvement targets and transfer candidates filtered by interest, price, attainability and quality/price.
-- **Since the last reading** — squad risers/fallers and new arrivals compared with a chosen reference date.
-- **Exports & backups** — CSV of the current view (visible columns, up to 50,000 rows), **Export to FM27** (writes the shortlist as an `.fmf` file into your FM27 shortlists folder — FM itself is never touched), and JSON backup/restore of shortlist + saved presets.
-- **Table workflows** — click any club, nationality or position cell to filter on it; shift-click clubs to combine; configurable columns (order + visibility, remembered per tab); virtualised rendering for 300,000+ rows; scroll position remembered per tab; a *Recent* strip in the profile and keyboard shortcuts (`Space` shortlist, `C` compare, `↑`/`↓` browse).
-- **Resilience & diagnostics** — stale-scan detection, incomplete-dump detection, tab-out-of-memory recovery message, version-mismatch banner, `?perf` overlay, and a *Report a problem* button prefilled with your environment and diagnostics.
+These are the pieces that are new here, not inherited from the original:
+
+- **Positional meta.** Meta and PA Meta use separate FM27 weight tables per position group, with a match-impact multiplier (strikers count more than holding midfielders). Similar-player search uses the same weights.
+- **FM27 staff training stars.** Estimated 0.5–5.0★ ratings for the nine FM27 training categories, sortable, filterable, with *Dual role* and *Workload %* simulation. See [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
+- **Notes & tags.** Private `buy` / `loan` / `watch` / `sell` / `doubt` / `no` tags and up to 4,000 characters of notes per player, stored in the browser and surviving new scans.
+- **Similar players.** From any profile, the closest matches by weighted attribute distance, pre-filtered on position group, age and PA.
+- **Best XI.** Pick a formation, get the optimal XI on a pitch plus a bench, scored with the same positional meta.
+- **Contract & wage planner.** Expiry buckets, wage bill, wages freed in the next 12 months, and one-click filters per bucket.
+- **Clubs & divisions.** Every club grouped by division, with average meta, top player and total value; drill in or shift-click to combine clubs.
+- **Spread chart & transfer report.** Scatter the filtered list on selectable axes; build a target list by interest, price, attainability and quality-per-price.
+- **Export to FM27.** Write the shortlist as a real `.fmf` file into the FM27 shortlists folder. Game memory is never touched.
+- **Light Mocha theme**, click-to-filter table cells, configurable columns, keyboard shortcuts, and a standalone `FMMetaScout.exe` launcher.
+
+### Kept from the original, and still central
+
+Growth over time, the intake radar, wonderkid filters, hidden attributes, player cards, three-player comparison, saved presets, women's football (men / women / both), four languages, currency options, and the hide-CA/PA toggle all remain. FMMetaScout is a continuation of that work, specialised for this FM27 build.
+
+<p align="center">
+  <img src="docs/img/profile.png" alt="Player profile with notes, tags, similar players, meta score and attributes" width="92%">
+</p>
+<p align="center"><sub>A player profile: CA/PA, notes and tags, similar players, Meta / PA Meta, and the full attribute grid.</sub></p>
 
 ## ⚡ Speed
 
-The reader used to take ~91 s on a large save. It now finishes the same save in about **7 seconds** — the whole export, not just a phase.
+The reader in this project used to take ~91 s on a large save. It now finishes the same save in about **7 seconds** — the whole export, not just a phase.
 
 | Phase (256,214 players · 67,187 staff · 390 MB dump) | Before | After |
 |---|---:|---:|
@@ -89,7 +100,7 @@ The reader used to take ~91 s on a large save. It now finishes the same save in 
 | Memory allocated | 2,272 MB | 317 MB |
 | GC collections (gen0/1/2) | 205 / 122 / 25 | 25 / 20 / 7 |
 
-How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-window cache and direct window reads; pointer caches collapse repeated name/nation/club lookups (940k name reads → 189k objects, 323k nation reads → 228, 259k club reads → 23k); attributes are stored as compact byte arrays instead of a dictionary per person; positions/names avoid per-row LINQ allocations; contract dates are cached; `status.json` writes are throttled. The full write-up, measurements and verification (old-vs-new dumps identical) are in **[`docs/reader-performance.md`](docs/reader-performance.md)**; `diagnostics.txt` reports phase timings plus a `Leesprofiel:` line for every scan.
+How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-window cache and direct window reads; pointer caches collapse repeated name/nation/club lookups; attributes are stored as compact byte arrays; positions/names avoid per-row LINQ allocations; contract dates are cached; `status.json` writes are throttled. Full write-up: **[`docs/reader-performance.md`](docs/reader-performance.md)**.
 
 > The viewer's JSON parse (~6 s for 390 MB) is now the larger half of a *New data* click. A compact/binary dump format and moving the history merge off the server's main thread are the next planned performance steps.
 
@@ -101,6 +112,11 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - FM stays open; the reader replaces `dump.json` only after a complete export, so the last good dump remains available if anything fails mid-scan.
 - Scan feedback: progress bar, "scan appears stalled" warning when FM is closed/crashes mid-scan, "request not picked up" hint, and a version banner if a dump comes from a different game build.
 
+<p align="center">
+  <img src="docs/img/wonderkids.png" alt="Wonderkids filter: 675 results with CA, PA, Meta and PA Meta" width="92%">
+</p>
+<p align="center"><sub>Wonderkids only: 675 of 256,387 players, sorted by PA Meta.</sub></p>
+
 ### 🎛 Search, filters & presets
 - Free-text search on name **and** club.
 - **Positions** on a clickable pitch (plus *All* / *None*), with position cells in the table acting as filters.
@@ -109,15 +125,8 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - **Physical**: height, foot. **Financial**: max value, max asking price, max wage.
 - **Origin & competition**: nationality, EU/EEA-only, type-to-search division picker.
 - **Availability**: minimum interest, transfer status (for sale / for loan / either), contract (free, < 6 months, < 1 year), *My club* (with first team / reserves / youth chips), shortlist-only, note/tag filter.
-- **Staff**: staff role filter and the **Training** section (category + minimum stars + dual-role/workload simulation).
+- **Staff**: staff role filter, the **Staff list** dropdown and the **Training** section (category + minimum stars + dual-role/workload simulation).
 - **Saved presets** keep the whole setup under a name; **active-filter chips** show (and remove) everything that is filtering the list; one click clears all filters.
-
-### 🧑‍🎓 Player profile
-- CA/PA, market value and asking price, wage (week/month/year, £/€/$), contract expiry and transfer status flags, club/competition, reputation, personality and hidden attributes.
-- Full FM27 attribute grid and positions, height/foot, with the "unknown value" sentinel handled honestly.
-- Best roles for the player's positions, **Meta** and **PA Meta** scores with tooltip breakdowns, projected attributes toward PA (physical growth stops at 23).
-- Development chart from your own scan history, similar-players search, interest estimate, parent club / loan status, notes editor and a recent-profiles strip.
-- Dock the profile at the right or use a popup (Settings → Player profile).
 
 ### 📈 Development over time
 - **It remembers.** Every load stores a compact, delta-only snapshot in `history\<manager>.json` (per manager/career; only changed values are written; capped at 120 dates with old dates folded into a baseline; atomic writes).
@@ -125,7 +134,7 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - **Intake radar**: when the database grows by ≥ 200 players in one jump and most are 17 or younger, a banner reports the youth intake worldwide and highlights the best prospect.
 - Growth is suppressed below CA 40 to avoid noise; players who only existed later are detected via first-seen index.
 
-### 🏟 Squad, contracts & transfers (Analysis tab)
+### 🏟 Squad, contracts & transfers
 - **Squad analysis** per position group: numbers, average CA and age, and where there is no young successor.
 - **Best XI**: pick a formation, get the optimal XI on a pitch plus a bench.
 - **Contract & wage planner**: four expiry buckets with head-count and wage per bucket, wage bill, wages freed within 12 months, and *Filter* buttons that reproduce each bucket in the grid.
@@ -133,42 +142,59 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - **Spread**: scatter plot of the filtered list with selectable axes and click-through to the profile.
 - **Transfer report**: target list filtered by minimum interest, max price, attainability (listed / free / expiring) and quality-per-price.
 
+<p align="center">
+  <img src="docs/img/bestxi.png" alt="Best XI 4-3-3 on a pitch with bench and positional meta scores" width="92%">
+</p>
+<p align="center"><sub>Best XI: a 4-3-3 picked from the current squad, with bench and average XI Meta.</sub></p>
+
+<p align="center">
+  <img src="docs/img/analysis.png" alt="Analysis tab with contract buckets, wage bill, squad risers and a spread chart" width="92%">
+</p>
+<p align="center"><sub>Analysis: contract and wage buckets, squad movement since the last reading, and a spread chart.</sub></p>
+
 ### 🏘 Clubs & divisions
-- Browse clubs grouped by division with squad counts, drill into a club's players, or shift-click to combine clubs into one filter set.
+- Browse clubs grouped by division with squad counts, average meta, top player and total value; drill into a club's players, or shift-click to combine clubs into one filter set.
+
+<p align="center">
+  <img src="docs/img/clubs.png" alt="Clubs and divisions overview for the Premier League" width="92%">
+</p>
+<p align="center"><sub>Clubs & divisions: Premier League clubs ranked with average Meta, PA Meta, top player and total value.</sub></p>
 
 ### 🧑‍🏫 Staff suite
-- Staff tab with roles (job + jobId translated in your language) and FM27 staff attributes, including **Authority** and **Adaptability**.
-- **Training star ratings** (estimate) for the nine FM27 training categories: a 0–100 raw score from weighted category attributes plus Motivation/Authority/Determination, 90+ = 5.0★, with optional **dual-role** (×0.75) and **Workload %** split simulation; sortable columns, filter section and profile breakdown. The dump has no star ratings — these are derived from attributes.
+- Staff tab with roles and FM27 staff attributes, including **Authority** and **Adaptability**.
+- **Training star ratings** (estimate) for the nine FM27 training categories, with optional **dual-role** (×0.75) and **Workload %** split simulation.
+- **Staff list** dropdown: *Training ratings* (default), *Coaching + Mental*, *Knowledge + Mental* and *Medical + Mental*.
 - Full method and weight tables: [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
+
+<p align="center">
+  <img src="docs/img/staff.png" alt="Staff table showing estimated FM27 training star ratings by category" width="92%">
+</p>
+<p align="center"><sub>Staff training stars: estimated FM27 category ratings, sortable and filterable.</sub></p>
 
 ### ⭐ Shortlist, exports & backups
 - Star players from the table or profile; the **Shortlist** tab shows only your picks.
-- **Export to FM27** builds a real `.fmf` shortlist in `Documents\Sports Interactive\Football Manager 27\shortlists` (from an FM-saved byte template where available) — load it in FM via the shortlist screen. Game memory is never touched.
+- **Export to FM27** builds a real `.fmf` shortlist in `Documents\Sports Interactive\Football Manager 27\shortlists` — load it in FM via the shortlist screen.
 - CSV export of the shortlist, or of the **current view** (visible columns, up to 50,000 rows).
 - **Backup / restore** (Settings) exports and imports shortlist IDs + saved presets as JSON; notes have their own JSON export/import.
 
-### ⚖️ Compare
-- Compare up to **3 players** in a side-by-side modal (attributes, CA/PA, value, wage, personality, positions) from the compare tray or with `C` on the selected profile.
-
-### 📝 Notes & tags
-- Tag players `buy`, `loan`, `watch`, `sell`, `doubt` or `no`, and write free-text notes (4,000 characters).
-- Notes are stored by FM UID in your browser (never on the dump), survive new scans, keep a name/club snapshot so old notes stay readable, and show up as a dot before the name, an optional notes column, a sidebar filter and two CSV columns.
-
-### 🖼 Shareable player cards
-- One click saves a PNG card in FM's visual language: CA/PA, the attribute grid in FM colours, best roles and finances; wonderkids get a gold card. Saved to your Downloads folder.
-
-### 🌍 Languages & settings
+### 🌍 Languages, theme & settings
 - **Nederlands, English, Français, Deutsch** for the whole UI.
 - Currency £/€/$, wage per week/month/year, profile mode (side panel or popup).
+- **Theme**: Dark (default) or **Light Mocha**.
 - **Database**: men / women / both (applies from the next export).
-- Toggles to **hide CA/PA, hidden stats and meta** if you consider them cheating (hidden filters are cleared and columns hidden consistently).
+- Toggles to **hide CA/PA, hidden stats and meta** if you consider them cheating.
+
+<p align="center">
+  <img src="docs/img/mocha.png" alt="Light Mocha theme showing the same player table on a warm cream background" width="92%">
+</p>
+<p align="center"><sub>Light Mocha: the same table on a warm cream theme.</sub></p>
 
 ### ✨ Quality-of-life details
 - Virtualised table that stays smooth at 300k+ rows; streaming dump parser with true progress; column order/visibility per tab.
 - Click-to-filter cells, shift-click multi-club, active-filter chips, saved presets, recent profiles, scroll memory per tab.
 - Keyboard: `Space` toggles shortlist on the selected player, `C` toggles compare, `↑`/`↓` browse, `Esc` closes dialogs.
-- Empty-state walkthrough (3 steps), crash/OOM recovery message, incomplete-dump warning, build-mismatch banner, scan-stall detection.
-- `?perf` URL flag shows load phases, filter duration and JS heap; **Report a problem** prefills the environment/telemetry head.
+- Empty-state walkthrough, crash/OOM recovery message, incomplete-dump warning, build-mismatch banner, scan-stall detection.
+- `?perf` URL flag shows load phases, filter duration and JS heap.
 
 ## 🎯 Supported FM27 build
 
@@ -182,23 +208,28 @@ This build is intentionally pinned to **one exact game version** — that is wha
 | Reader | `1.5.0-fm27.2`, external .NET 10 x64 (`dist\reader\`) |
 | Shipped reader DLL SHA256 | `4D01D68328ACF109044A8206587C41DCF180F42FCA8DFAB92BEFBD6A3D07AA39` |
 
-Anything else is rejected with a clear message instead of producing quiet garbage. Each game patch moves the pinned arrays and vtables; the [re-pin workflow](docs/fm27-build-coupling.md) records how offsets are re-validated, and the [validation ledger](docs/fm27-validation.md) holds the dated evidence (including witness players and live walks). The reader also enforces per-record layout self-checks, re-reads the arrays after the scan to detect a save swap, runs single-instance, and uses read-only process access (`OpenProcess` 0x410).
+Anything else is rejected with a clear message instead of producing quiet garbage. Each game patch moves the pinned arrays and vtables; the [re-pin workflow](docs/fm27-build-coupling.md) records how offsets are re-validated, and the [validation ledger](docs/fm27-validation.md) holds the dated evidence. The reader also enforces per-record layout self-checks, re-reads the arrays after the scan to detect a save swap, runs single-instance, and uses read-only process access (`OpenProcess` 0x410).
 
 ## 🚀 Quick start
 
-1. **Get the folder** — download the ZIP from [Releases](https://github.com/Friel37/FMSuperScout/releases) and extract it anywhere, or `git clone` this repo: the repository root *is* the portable app (Node and the .NET runtime are already in `dist\`).
-2. **Start FM27** (the supported build above) and **load your save**.
-3. **Start the app**:
-   - `Start FMSuperScout.cmd` — opens `http://localhost:8765` in your normal browser and runs the server in a console window (close it to stop).
-   - `Start FMSuperScout (app-venster).vbs` — starts the server hidden and opens a chromeless Edge app window; the server exits when that window closes.
-4. Click **New data** in the viewer. While the export runs you get a progress bar; when it finishes the data loads by itself (≈ 7 s on a 256k-player save).
+**Install (recommended)** — download [`FMMetaScout-Setup-1.5.0-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/latest) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
 
-No admin rights, no installer, no BepInEx, no in-game hotkey; FM may stay open the whole time. Pause the simulation during **New data** — the scan is not an atomic snapshot (a swapped save is detected and aborted safely, but ticking simulation can shift a few values).
+**Portable** — or download `FMMetaScout-1.5.0-fm27.2-windows-x64.zip`, extract it anywhere and double-click `FMMetaScout.exe`.
+
+1. **Start FM27** (the supported build above) and **load your save**.
+2. **Start the app** — double-click `FMMetaScout.exe` (or the Start-menu shortcut). It starts the local server hidden and opens a chromeless Edge app window; closing that window stops the server.
+   - `Start FMMetaScout.cmd` is the console/browser fallback: opens `http://localhost:8765` in your normal browser and shows the server log in a console window (close it to stop).
+3. Click **New data** in the viewer. While the export runs you get a progress bar; when it finishes the data loads by itself (≈ 7 s on a 256k-player save).
+
+No admin rights, no BepInEx, no in-game hotkey; FM may stay open the whole time. Pause the simulation during **New data** — the scan is not an atomic snapshot (a swapped save is detected and aborted safely, but ticking simulation can shift a few values).
+
+> [!NOTE]
+> The release binaries are not code-signed yet, so Windows SmartScreen may warn the first time you run the installer or the portable exe — choose **More info → Run anyway**. You can verify a download against `SHA256SUMS.txt` in the release.
 
 ## 🧩 How it works
 
 ```
-Start FMSuperScout.cmd / (app-venster).vbs
+FMMetaScout.exe  (or Start FMMetaScout.cmd)
         │
         ▼
 dist\runtime\node.exe app\server.js   ── 127.0.0.1:8765 ──►  browser / Edge app window (app\)
@@ -217,13 +248,13 @@ viewer streams dump.json → virtualised table, filters, profiles, history merge
 - **Server** (`app\server.js`, zero npm dependencies): static files, JSON API, dump streaming, delta-only history store, `.fmf` export, window lifecycle.
 - **Viewer** (`app\app.js`): one plain ES2020 file — streaming dump parser, virtualised table, filters, profiles, squad tools, notes, history charts, i18n.
 
-More detail: [`docs/architecture.md`](docs/architecture.md) (components, HTTP API, dump schema, viewer pipeline), [`reader/README.md`](reader/README.md) (reader layout & build), [`docs/reader-performance.md`](docs/reader-performance.md).
+More detail: [`docs/architecture.md`](docs/architecture.md), [`reader/README.md`](reader/README.md), [`docs/reader-performance.md`](docs/reader-performance.md).
 
 ## 🔒 Data, privacy & safety
 
 - **Read-only.** The reader opens `fm.exe` with query/read rights only and uses `ReadProcessMemory`. It never writes to game memory, never injects a DLL, never edits save files or the game folder.
 - **Local-only server.** Binds `127.0.0.1:8765` only; every request must carry a localhost `Host` header and any non-local `Origin` is rejected (DNS-rebinding / cross-site protection).
-- **Offline.** No accounts, no telemetry, no cloud; the app makes no outbound requests (links only open in your browser when you click them). Bundled fonts and scripts. Automatic updates are disabled for this build; to update, replace the folder (your data stays in `%LOCALAPPDATA%`).
+- **Offline.** No accounts, no telemetry, no cloud; the app makes no outbound requests at all. Bundled fonts and scripts. There is no update check or auto-installer; to update, run the new Setup over the old install or replace the folder (your data stays in `%LOCALAPPDATA%`).
 - **Single-player use only.** Not designed for, or tested against, online play.
 
 **Where your data lives**
@@ -238,7 +269,7 @@ More detail: [`docs/architecture.md`](docs/architecture.md) (components, HTTP AP
 | `%LOCALAPPDATA%\FMSuperScout\FM27\window\` | Edge profile for the standalone app window |
 | Browser `localStorage` (for `http://localhost:8765`) | Notes/tags, saved presets, shortlist, settings, recent profiles |
 
-Delete the `FM27` folder and the site data to remove everything. Notes are the only data a new scan cannot regenerate — export them first (Settings → Notes → Export).
+Delete the `FM27` folder and the site data to remove everything. Notes are the only data a new scan cannot regenerate — export them first (Settings → Notes → Export). The `FMSuperScout` folder name comes from the shipped reader binary (`FMSuperScout.Reader.exe`) and is kept as-is so existing data and the reader keep working.
 
 ## 📐 Accuracy — what is read vs. estimated
 
@@ -251,17 +282,18 @@ Delete the `FM27` folder and the site data to remove everything. Notes are the o
 - **Potential attributes** projected toward PA (physical growth stops at 23), **role scores** for tactical roles, **Meta** / **PA Meta** (positional FM27 weighting), **training star ratings** for staff.
 - **In-game date** is derived/estimated from the team schedule and season data — shown as approximate; growth, intake and contract maths inherit that approximation.
 
-The value/interest/role/meta models stem from the FM26-era code and have **not** been fully recalibrated for FM27. Treat them as indicative; read values are shown exactly as stored. Method notes: [`docs/architecture.md`](docs/architecture.md) §7, [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
+The value/interest/role models stem from the FM26-era original and have **not** been fully recalibrated for FM27. Treat them as indicative; read values are shown exactly as stored. Method notes: [`docs/architecture.md`](docs/architecture.md) §7, [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
 
 ## ⚠️ Known limits
 
 - **FM27 only**, and only the pinned build above; a game patch needs a re-pin before this reader will run.
-- **Windows x64 only.** No macOS build in this fork.
+- **Windows x64 only.** No macOS build.
 - **Not an atomic snapshot** — pause the simulation while clicking *New data*.
 - **Estimated in-game date** and FM26-calibrated heuristics (see above).
 - **Very large saves** can stress a browser tab's memory (the viewer detects a crashed load and shows a recovery message); closing FM after the export frees a lot of RAM for the viewer.
-- **Manual updates** — automatic update checks/installs are disabled in this local FM27 build.
-- The `tools\` and `test\` folders are not part of this portable build; everything that ships is documented in `docs\`.
+- **Manual updates** — there is no update check or auto-installer; run the new Setup over the old install or replace the folder.
+- **Unsigned binaries** — SmartScreen may warn on first run until the launcher and installer are code-signed.
+- Original FMSuperScout features that this build does **not** carry over include FM26, macOS, the F9 hotkey, preferred-job staff search, agreed-transfer labels, and the original auto-updater.
 
 ## 🩺 Troubleshooting
 
@@ -274,30 +306,34 @@ The value/interest/role/meta models stem from the FM26-era code and have **not**
 | Load crashed / ran out of memory | Close FM (the dump is already on disk) and retry the load in the viewer. |
 | *"Reader missing"* | `dist\reader\FMSuperScout.Reader.exe` is missing — re-extract the ZIP or rebuild it (`reader\README.md`). |
 | Nothing happens when you click **New data** | Check the pinned build and that a save is loaded; give the status banner a few seconds. |
-| Need details | `reader.log`, `status.json`, `diagnostics.txt` in `%LOCALAPPDATA%\FMSuperScout\FM27`, or Settings → **Report a problem** (prefills environment + diagnostics head). |
+| Need details | `reader.log`, `status.json`, `diagnostics.txt` in `%LOCALAPPDATA%\FMSuperScout\FM27`. |
 
-The launcher re-opens the window if port `8765` is already in use; the standalone window stops its server automatically when closed, and the browser-mode server stops when you close its console window.
+Double-clicking the launcher again re-opens the window if port `8765` is already in use; the standalone window stops its server automatically when closed, and the console-mode server stops when you close its console window.
 
 ## 🗂 Repository layout
 
 | Path | Contents |
 |---|---|
-| `app\` | Local web app: `server.js` (HTTP API, history store, `.fmf` export), `app.js` (entire viewer), `index.html`, `style.css`, `nations.js`, `fmf.js`, `reader-process.js`, logo, bundled DM Sans font |
-| `reader\` | C# source of the FM27 reader (`.csproj`, `MemScan.cs`, `Dumper.cs`, `Fields.cs`, `Person.cs`, `JsonWriter.cs`, `ReaderHost.cs`) + [`README.md`](reader/README.md) |
+| `FMMetaScout.exe` | Launcher (C# source in `launcher\`): starts the local server hidden and lets it open the app window; `/browser` runs the console + default browser. Built by `tools\build-launcher.ps1` |
+| `Start FMMetaScout.cmd` | Console/browser fallback launcher |
+| `app\` | Local web app: `server.js`, `app.js`, `index.html`, `style.css`, `nations.js`, `fmf.js`, `reader-process.js`, `logo.svg`, `logo.ico`, bundled DM Sans font |
+| `launcher\Program.cs` | C# source of the launcher (compiled with the in-box .NET Framework compiler — no SDK needed) |
+| `installer\FMMetaScout.iss` | Inno Setup script for `FMMetaScout-Setup-<version>.exe` (per-user install, no admin, Start-menu shortcut, uninstaller) |
+| `tools\` | Release tooling: `make-icon.ps1`, `build-launcher.ps1`, `build-release.ps1` |
+| `reader\` | C# source of the FM27 reader + [`README.md`](reader/README.md) |
 | `dist\reader\` | Shipped self-contained .NET 10 reader (`FMSuperScout.Reader.exe` + runtime pack) |
-| `dist\reader-*-backup\` | Rollback copies of previous reader DLLs (incl. the 2026-12-20 pre-performance DLL) |
 | `dist\runtime\node.exe` | Bundled Node.js (v24) — no npm install needed |
-| `docs\` | [Architecture](docs/architecture.md) · [Reader performance](docs/reader-performance.md) · [Build coupling / re-pin](docs/fm27-build-coupling.md) · [Validation ledger](docs/fm27-validation.md) · [Staff attributes & training ratings](docs/fm27-staff-attributes.md) · historical byte-patch records |
+| `docs\` | [Architecture](docs/architecture.md) · [Reader performance](docs/reader-performance.md) · [Build coupling / re-pin](docs/fm27-build-coupling.md) · [Validation ledger](docs/fm27-validation.md) · [Staff attributes & training ratings](docs/fm27-staff-attributes.md) · screenshots in `docs\img\` |
 | `notices\` | Licenses for bundled Node.js and .NET |
-| `LICENSE` | MIT license (original © 2026 mavarobli + this FM27 fork) |
-| `Start FMSuperScout.cmd`, `Start FMSuperScout (app-venster).vbs` | The two launchers |
+| `LICENSE` | MIT license (see the copyright notices inside) |
 | `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.5.0-fm27.2`) |
 
 ## 🛠 Build & run from source
 
-- **Run the app:** `.\dist\runtime\node.exe app\server.js` (or `node app\server.js`) and open `http://localhost:8765`. Zero JavaScript dependencies; there is no transpiler or bundler.
-- **Rebuild the reader** (only needed if you change the C# — e.g. re-pinning a new FM27 build): requires the .NET 10 SDK. `dotnet publish reader\FMSuperScout.Reader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o <out>`, then copy `FMSuperScout.Reader.dll` into `dist\reader\`. Full instructions and verification steps: [`reader/README.md`](reader/README.md).
-- **Validate a rebuild:** `dist\reader\FMSuperScout.Reader.exe probe` and a live `dump --data-dir %TEMP%\fmss-reader-test`; compare counts and records against the previous dump (see [`docs/reader-performance.md`](docs/reader-performance.md) for the diff method used).
+- **Run the app:** `.\FMMetaScout.exe` (hidden server + Edge app window), `.\FMMetaScout.exe /browser` (console + default browser), or `.\dist\runtime\node.exe app\server.js` (or `node app\server.js`) and open `http://localhost:8765`. Zero JavaScript dependencies; there is no transpiler or bundler.
+- **Build the release packages:** `pwsh -File tools\build-release.ps1` (or `npm run release`) writes `release\FMMetaScout-<version>-windows-x64.zip`, `release\FMMetaScout-Setup-<version>.exe` and `release\SHA256SUMS.txt`. The launcher `FMMetaScout.exe` is compiled with the in-box .NET Framework C# compiler; the installer needs Inno Setup 6 (`winget install JRSoftware.InnoSetup`, or pass `-SkipInstaller` to build only the ZIP).
+- **Rebuild the reader** (only needed if you change the C# — e.g. re-pinning a new FM27 build): requires the .NET 10 SDK. `dotnet publish reader\FMSuperScout.Reader.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o <out>`, then copy `FMSuperScout.Reader.dll` into `dist\reader\`. Full instructions: [`reader/README.md`](reader/README.md).
+- **Validate a rebuild:** `dist\reader\FMSuperScout.Reader.exe probe` and a live `dump --data-dir %TEMP%\fmss-reader-test`; compare counts and records against the previous dump (see [`docs/reader-performance.md`](docs/reader-performance.md)).
 
 ## 🔭 What's next
 
@@ -307,11 +343,11 @@ The launcher re-opens the window if port `8765` is already in use; the standalon
 
 ## 🙏 Credits & lineage
 
-- **FMSuperScout — original project:** [**mavarobli/FMSuperScout**](https://github.com/mavarobli/FMSuperScout), MIT License, Copyright (c) 2026 mavarobli. The concept, the viewer, the meta-score approach, PA meta, growth tracking, the intake radar, shareable player cards, the value/interest models and much more started there. This repository is a derivative that takes its own path for FM27 — if you want FM26 support, macOS, the installer or the original's update flow, use the original. ☕ [Support the original author](https://ko-fi.com/fmsuperscout).
-- **Meta weighting sources** (inherited from the original): [FM-Arena attribute testing](https://fm-arena.com/table/26-player-attributes-testing) and [harvestgreen22's goalkeeper retest](https://fm-arena.com/thread/18816-fm24-i-re-tested-the-goalkeeper-s-attributes-using-newer-test-league/).
-- **FM27 reader lineage:** `BUILD-INFO.json` records source revision `9b04e1e…` of `Laurentiu-Andronache/FMSuperScout`; the FM27 field-layout leads came from the local fm-editor FM27 layout documentation and were checked live against the Windows process. Re-pin evidence and byte-level history: [`docs/fm27-build-27314995-reader-binary-patch.md`](docs/fm27-build-27314995-reader-binary-patch.md), [`docs/fm27-build-27154886-reader-binary-patch.md`](docs/fm27-build-27154886-reader-binary-patch.md), [`docs/fm27-build-26797085-reader-binary-patch.md`](docs/fm27-build-26797085-reader-binary-patch.md).
+- **FMSuperScout — original project:** [**mavarobli/FMSuperScout**](https://github.com/mavarobli/FMSuperScout), MIT License, Copyright (c) 2026 mavarobli. The concept, the viewer, growth tracking, the intake radar, the first meta-score approach, PA meta, shareable player cards, the value/interest models and much more started there. FMMetaScout is a derivative that specialises that work for this FM27 Windows build. If you want FM26, macOS, F9, or the original installer and update flow, use the original. ☕ [Support the original author](https://ko-fi.com/fmsuperscout).
+- **Meta weighting sources:** [FM-Arena attribute testing](https://fm-arena.com/table/26-player-attributes-testing) and [harvestgreen22's goalkeeper retest](https://fm-arena.com/thread/18816-fm24-i-re-tested-the-goalkeeper-s-attributes-using-newer-test-league/). FMMetaScout applies those ideas as **positional** FM27 tables rather than a single outfield weighting.
+- **FM27 reader lineage:** `BUILD-INFO.json` records source revision `9b04e1e…` of `Laurentiu-Andronache/FMSuperScout`; the FM27 field-layout leads were checked live against the Windows process. Re-pin evidence: [`docs/fm27-build-27314995-reader-binary-patch.md`](docs/fm27-build-27314995-reader-binary-patch.md), [`docs/fm27-build-27154886-reader-binary-patch.md`](docs/fm27-build-27154886-reader-binary-patch.md), [`docs/fm27-build-26797085-reader-binary-patch.md`](docs/fm27-build-26797085-reader-binary-patch.md).
 - **Bundled software:** Node.js (see `notices\Node-LICENSE.txt`), .NET runtime (`notices\DotNet-LICENSE.txt`, `notices\DotNet-THIRD-PARTY-NOTICES.txt`), DM Sans font (`app\fonts\LICENSE`).
-- **License:** MIT — see [`LICENSE`](LICENSE). It keeps the original copyright notice (© 2026 mavarobli) alongside this fork's; if you fork or redistribute, keep both.
+- **License:** MIT — see [`LICENSE`](LICENSE). It keeps the original copyright notice (© 2026 mavarobli) alongside this project's; if you fork or redistribute, keep both.
 
 ## ⚖️ Disclaimer
 
