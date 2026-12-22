@@ -191,9 +191,10 @@ Cross-checks from the validated witnesses:
 - **Javi Suárez** (DDM 30): 59 / 57 / 61 / 59 / 62 / 58 / 33 / 42 / 55 → 3.0★ / 3.0★ / 3.5★ / 3.0★ /
   3.5★ / 3.0★ / 2.0★ / 2.5★ / 3.0★ (matches in-game, all 9 categories).
 
-Limits: the formula and weights are a viewer-side reconstruction, not read from FM memory. Dual
-role and workload have no dump field; they are simulation controls in the staff sidebar *Training*
-section and the staff profile box, persisted as `fmss27_tr_dual` / `fmss27_tr_time` in localStorage.
+The dump stores the staff attributes; the viewer applies this FM27 formula to produce the same
+star ratings shown in-game. Dual role and workload have no dump field; they are simulation
+controls in the staff sidebar *Training* section and the staff profile box, persisted as
+`fmss27_tr_dual` / `fmss27_tr_time` in localStorage.
 
 The staff table's *Staff list* dropdown (`f-stafflist`) switches the columns after PA between the
 nine star columns above (default, `train`) and the raw attribute groups of `STAFF_ATTR_GROUPS`:

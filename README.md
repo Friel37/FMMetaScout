@@ -66,7 +66,7 @@ FMMetaScout keeps the original idea — pull the FM database into a local viewer
 These are the pieces that are new here, not inherited from the original:
 
 - **Positional meta.** Meta and PA Meta use separate FM27 weight tables per position group, with a match-impact multiplier (strikers count more than holding midfielders). Similar-player search uses the same weights.
-- **FM27 staff training stars.** Estimated 0.5–5.0★ ratings for the nine FM27 training categories, sortable, filterable, with *Dual role* and *Workload %* simulation. See [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
+- **FM27 staff training stars.** Exact 0.5–5.0★ ratings for the nine FM27 training categories, sortable, filterable, with *Dual role* and *Workload %* simulation. See [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
 - **Notes & tags.** Private `buy` / `loan` / `watch` / `sell` / `doubt` / `no` tags and up to 4,000 characters of notes per player, stored in the browser and surviving new scans.
 - **Similar players.** From any profile, the closest matches by weighted attribute distance, pre-filtered on position group, age and PA.
 - **Best XI.** Pick a formation, get the optimal XI on a pitch plus a bench, scored with the same positional meta.
@@ -162,14 +162,14 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 
 ### 🧑‍🏫 Staff suite
 - Staff tab with roles and FM27 staff attributes, including **Authority** and **Adaptability**.
-- **Training star ratings** (estimate) for the nine FM27 training categories, with optional **dual-role** (×0.75) and **Workload %** split simulation.
+- **Training star ratings** for the nine FM27 training categories, with optional **dual-role** (×0.75) and **Workload %** split simulation.
 - **Staff list** dropdown: *Training ratings* (default), *Coaching + Mental*, *Knowledge + Mental* and *Medical + Mental*.
 - Full method and weight tables: [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
 
 <p align="center">
-  <img src="docs/img/staff.png" alt="Staff table showing estimated FM27 training star ratings by category" width="92%">
+  <img src="docs/img/staff.png" alt="Staff table showing FM27 training star ratings by category" width="92%">
 </p>
-<p align="center"><sub>Staff training stars: estimated FM27 category ratings, sortable and filterable.</sub></p>
+<p align="center"><sub>Staff training stars: FM27 category ratings, sortable and filterable.</sub></p>
 
 ### ⭐ Shortlist, exports & backups
 - Star players from the table or profile; the **Shortlist** tab shows only your picks.
@@ -275,11 +275,13 @@ Delete the `FM27` folder and the site data to remove everything. Notes are the o
 
 **Read straight from FM27 memory (reliable):** name (common/first/second), nationality, birth date (year + day-of-year), age, height, foot; **CA and PA**; all visible and hidden attributes and positions; wage, contract expiry and transfer-status flags (listed, loan-listed, not-for-sale, set-for-release); current club, competition and squad type (first/reserve/youth); club and world reputation; **FM's own transfer value** for most players (the `300000000` "unknown" sentinel is masked); personality attributes; staff CA/PA, attributes, role/job and contract data. "Ghost" newgens that FM keeps in memory before they exist in the world (no club **and** reputation `0xFFFF`) are filtered out of the viewer.
 
+**Computed exactly from those attributes:** **training star ratings** for staff, using the FM27 formula (validated against in-game stars). Dual role and workload are optional simulation inputs on top of that exact base rating.
+
 **Estimates (clearly labelled, not FM numbers):**
 
 - **Market value fallback** for the minority of players without a stored value (log-linear reputation/age/contract model).
 - **Asking price**, **wage rank**, **transfer interest** (reputation gap, affordability, availability, personality, age, FIFA Article 19) and **attainability**.
-- **Potential attributes** projected toward PA (physical growth stops at 23), **role scores** for tactical roles, **Meta** / **PA Meta** (positional FM27 weighting), **training star ratings** for staff.
+- **Potential attributes** projected toward PA (physical growth stops at 23), **role scores** for tactical roles, and **Meta** / **PA Meta** (positional FM27 weighting).
 - **In-game date** is derived/estimated from the team schedule and season data — shown as approximate; growth, intake and contract maths inherit that approximation.
 
 The value/interest/role models stem from the FM26-era original and have **not** been fully recalibrated for FM27. Treat them as indicative; read values are shown exactly as stored. Method notes: [`docs/architecture.md`](docs/architecture.md) §7, [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).

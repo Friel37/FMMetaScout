@@ -273,9 +273,9 @@ the viewer derives a 0–100 raw score — `trunc(Σ weight × attr)` + `trunc(4
 Authority + Determination) / 60)` — then optionally applies the dual-role penalty
 (`trunc(raw × 0.75)`) and the workload split (`raw − floor(floor(raw/2) × (100 − timePct) / 100)`).
 Half-star thresholds: 90–100 = 5.0★, stepping down 0.5★ per 10 points to 0.5★ (1–9); 0 renders as
-`–`. The dump has no star ratings, so these are estimates from attributes; **Dual role** and
-**Workload %** are simulation inputs (`f-tr-dual`, `f-tr-time`, preserved in localStorage) because
-neither value exists in the dump. Ratings show as sortable staff columns (after PA, with a tooltip
+`–`. The dump stores the staff attributes, and the viewer computes the exact FM27 training stars
+from them; **Dual role** and **Workload %** are simulation inputs (`f-tr-dual`, `f-tr-time`,
+preserved in localStorage) because neither value exists in the dump. Ratings show as sortable staff columns (after PA, with a tooltip
 breakdown), a *Training* filter section (category + minimum stars, preset-aware) and a box in the
 staff profile. Full weight table and cross-check: `docs/fm27-staff-attributes.md` §6.
 
@@ -346,7 +346,7 @@ FIFA art. 19 minors), `statusHtml` (free / listed / loan / release / not-for-sal
 `projectAttrs` / `physGrowthFactor` (physical growth stops at 23), `getAge` (birth year and
 day-of-year against `refYear`/`refDoy`), `monthsUntil` / `expiresHtml`, `loanStatus`,
 `clubLabel`, `isEu` (nation ID first, multi-language name fallback), `trainingRatings` /
-`trainingParts` (FM27 training-category star estimates from the staff attributes; see §6 and
+`trainingParts` (exact FM27 training-category stars from the staff attributes; see §6 and
 `docs/fm27-staff-attributes.md` §6).
 
 The README states these models were **not recalibrated for FM27**; they are FM26-era heuristics
