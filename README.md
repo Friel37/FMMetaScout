@@ -212,9 +212,9 @@ Anything else is rejected with a clear message instead of producing quiet garbag
 
 ## 🚀 Quick start
 
-**Install (recommended)** — download [`FMMetaScout-Setup-1.5.1-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/latest) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
+**Install (recommended)** — download [`FMMetaScout-Setup-1.5.1-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.1-fm27.2/FMMetaScout-Setup-1.5.1-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
 
-**Portable** — or download `FMMetaScout-1.5.1-fm27.2-windows-x64.zip`, extract it anywhere and double-click `FMMetaScout.exe`.
+**Portable** — or download [`FMMetaScout-1.5.1-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.1-fm27.2/FMMetaScout-1.5.1-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
 
 1. **Start FM27** (the supported build above) and **load your save**.
 2. **Start the app** — double-click `FMMetaScout.exe` (or the Start-menu shortcut). It starts the local server hidden and opens a chromeless Edge app window; closing that window stops the server.
