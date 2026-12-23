@@ -2,7 +2,7 @@
   Compiles the FMMetaScout launcher (launcher\Program.cs) into FMMetaScout.exe using the
   .NET Framework C# compiler that ships with Windows (no SDK install needed).
 
-  Usage:  pwsh -File tools\build-launcher.ps1 [-Version 1.5.0-fm27.2] [-OutFile path\FMMetaScout.exe]
+  Usage:  pwsh -File tools\build-launcher.ps1 [-Version 1.5.1-fm27.2] [-OutFile path\FMMetaScout.exe]
 #>
 param(
   [string]$Version = '',
@@ -21,7 +21,7 @@ $csc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $csc) { throw '.NET Framework 4.x C# compiler (csc.exe) not found.' }
 
-# "1.5.0-fm27.2" -> 1.5.0.0 for AssemblyVersion / FileVersion
+# "1.5.1-fm27.2" -> 1.5.1.0 for AssemblyVersion / FileVersion
 $m = [regex]::Match($Version, '^\d+(\.\d+){0,3}')
 if (-not $m.Success) { throw "Cannot derive a numeric version from '$Version'" }
 $parts = @($m.Value.Split('.') + @('0', '0', '0', '0'))[0..3]

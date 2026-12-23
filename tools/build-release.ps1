@@ -17,7 +17,7 @@
   Usage:
     pwsh -File tools\build-release.ps1
     pwsh -File tools\build-release.ps1 -SkipInstaller
-    pwsh -File tools\build-release.ps1 -Version 1.5.0-fm27.2 -InnoPath "C:\path\ISCC.exe"
+    pwsh -File tools\build-release.ps1 -Version 1.5.1-fm27.2 -InnoPath "C:\path\ISCC.exe"
 #>
 param(
   [string]$Version = '',

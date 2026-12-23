@@ -59,7 +59,7 @@ try {
 const CUR_RATE = { '£': 1, '€': 1.16, '$': 1.35 };
 // App-versie: bij een release gelijk trekken met package.json en BUILD-INFO.json.
 const APP_NAME = 'FMMetaScout';
-const APP_VERSION = '1.5.0-fm27.2';
+const APP_VERSION = '1.5.1-fm27.2';
 
 // ================= i18n =================
 const I18N = {
@@ -2836,6 +2836,11 @@ function applyFilters() {
   // Meta-score bestaat alleen voor spelers met attributen (staf en keepers vallen erbuiten).
   const wantMeta = state.mode !== 'staff' && (metaMin > 0 || metaMax < 99);
   const wantMetaPa = state.mode !== 'staff' && !state.hideCapa && (mpMin > 0 || mpMax < 99);
+  // Reputatie staat alleen bij spelers in de dump; in de stafweergave telt het filter niet mee.
+  const repOn = state.mode !== 'staff';
+  const wrMin = repOn ? +$('f-worldrep-min').value || 0 : 0, wrMax = repOn ? +$('f-worldrep-max').value || Infinity : Infinity;
+  const crMin = repOn ? +$('f-clubrep-min').value || 0 : 0, crMax = repOn ? +$('f-clubrep-max').value || Infinity : Infinity;
+  const wantWr = wrMin > 0 || wrMax < Infinity, wantCr = crMin > 0 || crMax < Infinity;
   const price = parseMoney($('f-price').value);
   const fee = parseMoney($('f-fee').value);
   // Max. loon-invoer volgt de gekozen weergaveperiode; intern vergelijken we per week.
@@ -2889,6 +2894,9 @@ function applyFilters() {
     if ((p.pa ?? 0) < paMin || (p.pa ?? 0) > paMax) return false;
     if (wantMeta) { const s = metaScore(p); if (s == null || s < metaMin || s > metaMax) return false; }
     if (wantMetaPa) { const s = metaPaScore(p); if (s == null || s < mpMin || s > mpMax) return false; }
+    // Onbekende reputatie (0, ontbrekend of 0xFFFF) valt buiten een ingestelde grens.
+    if (wantWr) { const r = p.worldRep; if (!r || r === 0xFFFF || r < wrMin || r > wrMax) return false; }
+    if (wantCr) { const r = p.clubRep; if (!r || r === 0xFFFF || r < crMin || r > crMax) return false; }
     if (price != null && (estValue(p).v ?? Infinity) > price) return false;
     if (fee != null && (feeEstimate(p).v ?? Infinity) > fee) return false;
     if (wage != null && (p.wage ?? Infinity) > wage) return false;
@@ -2965,6 +2973,7 @@ function updateSecDots() {
     position: activePos.size > 0,
     role: !!$('f-role').value,
     quality: ['f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max'].some(id => val(id))
+      || (state.mode !== 'staff' && ['f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max'].some(id => val(id)))
       || activeAdvRules().length > 0 || (!state.hideCapa && $('f-wonderkid').checked),
     development: histReady() && !state.hideCapa
       && (['f-growth-min', 'f-growth-max'].some(id => val(id)) || $('f-new').checked),
@@ -3011,6 +3020,10 @@ function buildChips() {
   range('f-pa-min', 'f-pa-max', 'PA');
   range('f-meta-min', 'f-meta-max', t('c_meta'));
   range('f-metapa-min', 'f-metapa-max', t('c_metapa'));
+  if (state.mode !== 'staff') {
+    range('f-worldrep-min', 'f-worldrep-max', t('c_worldrep'));
+    range('f-clubrep-min', 'f-clubrep-max', t('c_clubrep'));
+  }
   if (!state.hideCapa && $('f-wonderkid').checked) add(t('wonderkidOnly'), uncheck('f-wonderkid'));
   if (histReady() && !state.hideCapa) {
     if ($('f-new').checked) add(t('onlyNew'), uncheck('f-new'));
@@ -3049,7 +3062,7 @@ function renderChips(chips) {
 // ---------- opgeslagen filterpresets ----------
 // Een preset is een momentopname van alle filtervelden (tekst, vinkjes, selects, posities
 // op het veld en de gekozen tactische rol). Bewaard in localStorage; zelfde naam = overschrijven.
-const PRESET_TEXT_IDS = ['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage', 'f-nat', 'f-div'];
+const PRESET_TEXT_IDS = ['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage', 'f-nat', 'f-div'];
 const PRESET_CHECK_IDS = ['f-eu', 'f-myclub', 'f-shortlist', 'f-wonderkid', 'f-new'];
 // De peilperiode hoort bewust bij de preset: "doorbraken dit seizoen" betekent niets als
 // het venster erbij wegvalt. Zie applyPreset voor het opnieuw ophalen van de groeidata.
@@ -5744,7 +5757,7 @@ $('detail-backdrop').onclick = closeDetail;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
 
 // ---------- UI-bediening ----------
-['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage', 'f-nat'].forEach(id => {
+['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage', 'f-nat'].forEach(id => {
   let tm; $(id).addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(applyFilters, 150); });
 });
 ['f-eu', 'f-myclub', 'f-tstatus', 'f-contract', 'f-shortlist', 'f-wonderkid', 'f-foot', 'f-new'].forEach(id => $(id).addEventListener('change', applyFilters));
@@ -6136,6 +6149,8 @@ function setMode(mode) {
   $('fg-role').style.display = mode === 'staff' || isCustomView ? 'none' : '';
   $('f-meta-row').style.display = mode === 'staff' ? 'none' : '';
   $('f-metapa-row').style.display = mode === 'staff' ? 'none' : '';
+  $('f-worldrep-row').style.display = mode === 'staff' ? 'none' : '';
+  $('f-clubrep-row').style.display = mode === 'staff' ? 'none' : '';
   $('fg-physical').style.display = mode === 'staff' ? 'none' : '';
   $('f-wonderkid-row').style.display = mode === 'staff' ? 'none' : '';
   renderDevSection();
