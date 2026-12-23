@@ -403,7 +403,7 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
    (there is no `tools\` in the ZIP); the data dir `%LOCALAPPDATA%\FMSuperScout\FM27` is cited
    with its real file names (`diagnostics.txt`, `status.json`, `reader.log`) instead of
    `BepInEx\LogOutput.log`. The in-app bug reporter (`reportBug()`) and the "not picked up"
-   README link were removed together with the update check, so the app has no outbound links.
+   README link were removed together with the old update check. The viewer can open the GitHub release page via `/api/open-release`.
    Legacy `/api/setup` copy and some source comments still mention BepInEx/F9. The `verWarn`
    fallback `supportedVersion` follows the current pin (`27.2.1+2536568`). The
    `%LOCALAPPDATA%\FMSuperScout\FM27` folder name comes from the shipped reader binary
@@ -415,6 +415,8 @@ dates are collapsed into a new baseline; writes are atomic (`.tmp` → rename).
    — intentional, but a silent loss for free-agent scouting.
 5. **In-game date is estimated** in the observed dump (`gameDateSource: "estimated"`), so growth,
    intake and contract maths inherit that approximation.
-6. **No update mechanism**: there is no update check, version route or self-installer in the
-   server or the viewer. Update by replacing the folder.
+6. **Update check, no self-installer**: `GET /api/version` compares `package.json` to GitHub
+   `releases/latest`; `GET /api/open-release` opens a validated `github.com` HTTPS URL in the
+   default browser. There is no auto-download or self-installer. Install by running the new
+   Setup over the old install or replacing the folder.
 7. Fee, interest and role models are FM26-calibrated; see §7.

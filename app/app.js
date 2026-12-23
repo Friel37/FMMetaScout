@@ -59,7 +59,7 @@ try {
 const CUR_RATE = { '£': 1, '€': 1.16, '$': 1.35 };
 // App-versie: bij een release gelijk trekken met package.json en BUILD-INFO.json.
 const APP_NAME = 'FMMetaScout';
-const APP_VERSION = '1.5.1-fm27.2';
+const APP_VERSION = '1.5.2-fm27.2';
 
 // ================= i18n =================
 const I18N = {
@@ -163,6 +163,7 @@ const I18N = {
     ntag_buy: 'Kopen', ntag_loan: 'Huren', ntag_watch: 'Volgen', ntag_sell: 'Verkopen', ntag_doubt: 'Twijfel', ntag_no: 'Afgewezen',
     exportViewBtn: 'CSV', exportViewTip: 'Exporteer de zichtbare rijen en kolommen als CSV', viewEmpty: 'Geen rijen om te exporteren',
     backupLabel: 'Shortlist & presets', backupImported: '{n} spelers en {m} presets geïmporteerd',
+    updateAvailable: 'Update beschikbaar', checkUpdates: 'Updates controleren', updChecking: 'Controleren…', updUpToDate: 'Je bent up-to-date', updFailed: 'Controleren mislukt — offline?',
     clubsLabel: 'Clubs', filterClubMulti: 'Klik = filter op deze club · shift-klik = meerdere clubs',
     anContracts: 'Contracten & salaris', anWageBill: 'Loonlijst {w}', anFreeWage: 'Vrijvallend loon binnen 12 mnd: {w}',
     anUnknownContracts: '{n} zonder contractdatum', anFilterBtn: 'Filter',
@@ -335,6 +336,7 @@ const I18N = {
     ntag_buy: 'Buy', ntag_loan: 'Loan', ntag_watch: 'Watch', ntag_sell: 'Sell', ntag_doubt: 'Unsure', ntag_no: 'Rejected',
     exportViewBtn: 'CSV', exportViewTip: 'Export the visible rows and columns as CSV', viewEmpty: 'Nothing to export',
     backupLabel: 'Shortlist & presets', backupImported: '{n} players and {m} presets imported',
+    updateAvailable: 'Update available', checkUpdates: 'Check for updates', updChecking: 'Checking…', updUpToDate: "You're up to date", updFailed: "Couldn't check — offline?",
     clubsLabel: 'Clubs', filterClubMulti: 'Click = filter this club · shift-click = several clubs',
     anContracts: 'Contracts & wages', anWageBill: 'Wage bill {w}', anFreeWage: 'Wage freed within 12 months: {w}',
     anUnknownContracts: '{n} without contract date', anFilterBtn: 'Filter',
@@ -507,6 +509,7 @@ const I18N = {
     ntag_buy: 'Acheter', ntag_loan: 'Prêt', ntag_watch: 'Suivre', ntag_sell: 'Vendre', ntag_doubt: 'Doute', ntag_no: 'Écarté',
     exportViewBtn: 'CSV', exportViewTip: 'Exporter les lignes et colonnes visibles en CSV', viewEmpty: 'Rien à exporter',
     backupLabel: 'Shortlist et presets', backupImported: '{n} joueurs et {m} presets importés',
+    updateAvailable: 'Mise à jour disponible', checkUpdates: 'Rechercher des mises à jour', updChecking: 'Recherche…', updUpToDate: 'Vous êtes à jour', updFailed: 'Vérification impossible — hors ligne ?',
     clubsLabel: 'Clubs', filterClubMulti: 'Clic = filtrer ce club · maj+clic = plusieurs clubs',
     anContracts: 'Contrats et salaires', anWageBill: 'Masse salariale {w}', anFreeWage: 'Salaires libérés sous 12 mois : {w}',
     anUnknownContracts: '{n} sans date de contrat', anFilterBtn: 'Filtrer',
@@ -679,6 +682,7 @@ const I18N = {
     ntag_buy: 'Kaufen', ntag_loan: 'Leihe', ntag_watch: 'Beobachten', ntag_sell: 'Verkaufen', ntag_doubt: 'Unsicher', ntag_no: 'Abgelehnt',
     exportViewBtn: 'CSV', exportViewTip: 'Sichtbare Zeilen und Spalten als CSV exportieren', viewEmpty: 'Nichts zu exportieren',
     backupLabel: 'Shortlist & Presets', backupImported: '{n} Spieler und {m} Presets importiert',
+    updateAvailable: 'Update verfügbar', checkUpdates: 'Nach Updates suchen', updChecking: 'Suche…', updUpToDate: 'Du bist auf dem neuesten Stand', updFailed: 'Suche fehlgeschlagen — offline?',
     clubsLabel: 'Vereine', filterClubMulti: 'Klick = diesen Verein filtern · Shift-Klick = mehrere Vereine',
     anContracts: 'Verträge & Gehälter', anWageBill: 'Gehaltsliste {w}', anFreeWage: 'Frei werdende Gehälter in 12 Monaten: {w}',
     anUnknownContracts: '{n} ohne Vertragsdatum', anFilterBtn: 'Filtern',
@@ -6009,6 +6013,34 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#settings-menu') && !e.target.closest('#btn-settings')) $('settings-menu').classList.add('hidden');
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('settings-menu').classList.add('hidden'); });
+
+// ---------- update-checker ----------
+// Eén stille check bij het laden van de pagina; daarna alleen op verzoek via
+// "Updates controleren". De server vergelijkt met de nieuwste GitHub-release en faalt
+// stilletjes (error:true) als er geen netwerk is — de app toont dan gewoon niets.
+let updUrl = null;
+function applyUpdateInfo(d) {
+  if (!d || d.error || !d.updateAvailable) return;
+  updUrl = d.url || null;
+  $('upd-ver').textContent = 'v' + (d.latest || '');
+  $('menu-update').classList.remove('hidden');
+}
+$('btn-update').onclick = () => {
+  // De server opent de browser (dit venster is chromeless); de URL gaat als query mee.
+  fetch('/api/open-release?url=' + encodeURIComponent(updUrl || '')).catch(() => {});
+  $('settings-menu').classList.add('hidden');
+};
+$('btn-check-update').onclick = async () => {
+  const st = $('upd-status');
+  st.textContent = t('updChecking');
+  try {
+    const d = await (await fetch('/api/version')).json();
+    if (d.error) { st.textContent = t('updFailed'); return; }
+    applyUpdateInfo(d);
+    st.textContent = d.updateAvailable ? '' : t('updUpToDate');
+  } catch { st.textContent = t('updFailed'); }
+};
+fetch('/api/version').then(r => r.json()).then(applyUpdateInfo).catch(() => {});
 
 // nieuwe data ophalen (trigger de plugin)
 let fetchTimeout = null;

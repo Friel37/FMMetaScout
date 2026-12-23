@@ -1,6 +1,6 @@
 ﻿{
     "name":  "FMMetaScout",
-    "version":  "1.5.1-fm27.2",
+    "version":  "1.5.2-fm27.2",
     "sdk":  "10.0.403",
     "target":  "win-x64",
     "nodeVersion":  "v24.22.2",

@@ -3,6 +3,7 @@
 'use strict';
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -249,6 +250,62 @@ const {createReader} = require('./reader-process');
 const reader = createReader(path.join(__dirname, '..', 'dist', 'reader', 'FMSuperScout.Reader.exe'), DATA_DIR);
 function checkSetup(cb) { reader.probe(cb); }
 
+// ---------- update-checker (GitHub releases) ----------
+// De enige uitgaande netwerkcall van de app: één verzoek bij het openen van de pagina en
+// verder alleen als de gebruiker zelf op "Updates controleren" klikt. Geen polling.
+const RELEASES_LATEST = 'https://github.com/Friel37/FMMetaScout/releases/latest';
+const RELEASES_API = 'https://api.github.com/repos/Friel37/FMMetaScout/releases/latest';
+
+// "1.5.1-fm27.2" → [1, 5, 1, 2]; een leidende "v" (tag_name) mag. Bij alles wat niet
+// parseert liever "geen update" teruggeven dan crashen of een valse melding tonen.
+function parseVersion(v) {
+  const m = String(v || '').trim().match(/^v?(\d+)\.(\d+)\.(\d+)-fm(\d+)\.(\d+)$/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[5])] : null;
+}
+// > 0: a is nieuwer dan b; 0: gelijk; < 0: a is ouder. De fm-suffix telt pas mee als
+// major.minor.patch gelijk is.
+function compareVersions(a, b) {
+  const pa = parseVersion(a), pb = parseVersion(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < 4; i++) { if (pa[i] !== pb[i]) return pa[i] - pb[i]; }
+  return 0;
+}
+function currentVersion() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version || ''; }
+  catch { return ''; }
+}
+function fetchLatestRelease() {
+  return new Promise(resolve => {
+    let settled = false;
+    const done = v => { if (!settled) { settled = true; clearTimeout(timer); resolve(v); } };
+    const timer = setTimeout(() => { done(null); r.destroy(); }, 8000);
+    const r = https.get(RELEASES_API, { headers: { 'User-Agent': 'FMMetaScout', 'Accept': 'application/vnd.github+json' } }, res => {
+      if (res.statusCode !== 200) { res.resume(); return done(null); }   // o.a. rate limit (403) en 404
+      let body = '';
+      res.on('data', c => { body += c; if (body.length > 1024 * 1024) { res.destroy(); done(null); } });
+      res.on('end', () => {
+        try {
+          const j = JSON.parse(body);
+          const latest = typeof j.tag_name === 'string' ? j.tag_name.replace(/^v/, '') : null;
+          if (!latest) return done(null);
+          const url = (typeof j.html_url === 'string' && /^https:\/\/github\.com\//.test(j.html_url)) ? j.html_url : RELEASES_LATEST;
+          done({ latest, url });
+        } catch { done(null); }
+      });
+      res.on('error', () => done(null));
+    });
+    r.on('error', () => done(null));
+  });
+}
+// Alleen github.com/https mag naar de shell; de gepinde fallback is altijd geldig.
+function safeReleaseUrl(u) {
+  try {
+    const p = new URL(u);
+    if (p.protocol === 'https:' && (p.hostname === 'github.com' || p.hostname.endsWith('.github.com'))) return p.href;
+  } catch { /* ongeldige URL */ }
+  return RELEASES_LATEST;
+}
+
 const server = http.createServer((req, res) => {
   // DNS-rebinding-bescherming: alleen echte localhost-hosts accepteren. Een kwaadaardige
   // website kan zijn domein naar 127.0.0.1 laten wijzen en wordt dan same-origin met deze
@@ -342,6 +399,30 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === '/api/fmstatus') {   // zie checkSetup hieronder voor de installatiestaat
     reader.probe(result => {res.writeHead(200, {'Content-Type':'application/json'});res.end(JSON.stringify(result));});
+    return;
+  }
+
+  if (url.pathname === '/api/version') {
+    // Versiecheck tegen de nieuwste GitHub-release. Faalt stilletjes: bij geen netwerk,
+    // timeout of rate limit toch 200 met error:true, zodat de UI niets hoeft te tonen.
+    const current = currentVersion();
+    fetchLatestRelease().then(rel => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (!rel) return res.end(JSON.stringify({ current, error: true }));
+      const cmp = compareVersions(rel.latest, current);
+      res.end(JSON.stringify({ current, latest: rel.latest, updateAvailable: cmp > 0, url: rel.url }));
+    });
+    return;
+  }
+
+  if (url.pathname === '/api/open-release') {
+    // Release-pagina openen in de standaardbrowser (de app zelf draait in een chromeless
+    // venster — een nieuwe tab daar is geen optie). URL komt gevalideerd uit safeReleaseUrl,
+    // nooit ruw in het shell-commando.
+    const target = safeReleaseUrl(url.searchParams.get('url') || RELEASES_LATEST);
+    try { spawn('cmd', ['/c', 'start', '""', target], { detached: true, stdio: 'ignore' }).unref(); } catch { /* browser openen mislukt */ }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true }));
     return;
   }
 

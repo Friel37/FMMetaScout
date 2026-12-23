@@ -1,18 +1,18 @@
 ; FMMetaScout — Inno Setup script (per-user install, no admin rights required).
 ;
 ; Built by tools\build-release.ps1, which passes:
-;   /DAppVersion=<package.json version>          e.g. 1.5.1-fm27.2
-;   /DVersionNumeric=<x.y.z.w>                   e.g. 1.5.1.0
+;   /DAppVersion=<package.json version>          e.g. 1.5.2-fm27.2
+;   /DVersionNumeric=<x.y.z.w>                   e.g. 1.5.2.0
 ;   /DSourceDir=<staged release folder>
 ;
 ; Defaults allow compiling by hand (ISCC installer\FMMetaScout.iss) after build-release.ps1
 ; has staged the folder.
 
 #ifndef AppVersion
-  #define AppVersion "1.5.1-fm27.2"
+  #define AppVersion "1.5.2-fm27.2"
 #endif
 #ifndef VersionNumeric
-  #define VersionNumeric "1.5.1.0"
+  #define VersionNumeric "1.5.2.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\release\FMMetaScout-" + AppVersion + "-windows-x64"

@@ -1,6 +1,6 @@
 {
   "name": "fmmetascout",
-  "version": "1.5.1-fm27.2",
+  "version": "1.5.2-fm27.2",
   "private": true,
   "description": "Local read-only scouting viewer for Steam Football Manager 27",
   "scripts": {

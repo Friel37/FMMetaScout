@@ -25,15 +25,15 @@
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-0078D6">
   <img alt="Football Manager 27" src="https://img.shields.io/badge/Football%20Manager-27%20%C2%B7%2027.2.1%2B2536568-1f6feb">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.1--fm27.2-16a34a">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.2--fm27.2-16a34a">
   <img alt="Export speed" src="https://img.shields.io/badge/322k%20people%20%E2%86%92%20~7%20s-reader%20export-f59e0b">
-  <img alt="Offline" src="https://img.shields.io/badge/network-none%20%C2%B7%20local%20only-6b7280">
+  <img alt="Network" src="https://img.shields.io/badge/network-local%20only%20%C2%B7%20optional%20GitHub%20update%20check-6b7280">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
 ---
 
-Press **New data** with FM27 running and the whole loaded database — every player, staff member and club — is exported read-only from the game's memory into a local JSON dump, and the viewer loads it automatically. Nothing is written to your game folder, no plugin or BepInEx is involved, no F9 hotkey is needed, and nothing leaves your PC: the local server only listens on `127.0.0.1:8765`.
+Press **New data** with FM27 running and the whole loaded database — every player, staff member and club — is exported read-only from the game's memory into a local JSON dump, and the viewer loads it automatically. Nothing is written to your game folder, no plugin or BepInEx is involved, no F9 hotkey is needed, and scouting data stays on your PC: the local server only listens on `127.0.0.1:8765`. The only outbound call is an optional GitHub release check.
 
 On a 256,000-player / 67,000-staff save (390 MB dump) the export takes **about 7 seconds** end-to-end; the viewer then gives you instant search, filters, profiles, growth tracking, squad tools and exports.
 
@@ -59,7 +59,7 @@ FMMetaScout keeps the original idea — pull the FM database into a local viewer
 | **Staff** | Role, preferred job and suitability | **FM27 training star ratings** across nine categories, with dual-role and workload simulation, plus Authority / Adaptability |
 | **Squad tools** | Squad analysis, comparison, shortlist | Adds **Best XI**, **contract & wage planner**, **spread chart**, **transfer report**, **clubs & divisions** browser |
 | **Scouting workflow** | Filters, presets, CSV shortlist | Adds **notes & tags**, **similar players**, **Export to FM27** (`.fmf` shortlist), current-view CSV, backup/restore |
-| **Look & launch** | Installer / `.dmg`, optional auto-update | Per-user installer **or** portable ZIP, chromeless Edge app window, Dark or **Light Mocha** theme, manual updates |
+| **Look & launch** | Installer / `.dmg`, optional auto-update | Per-user installer **or** portable ZIP, chromeless Edge app window, Dark or **Light Mocha** theme, Settings update check that opens the GitHub release page (install is still manual) |
 
 ### Added in FMMetaScout
 
@@ -212,9 +212,9 @@ Anything else is rejected with a clear message instead of producing quiet garbag
 
 ## 🚀 Quick start
 
-**Install (recommended)** — download [`FMMetaScout-Setup-1.5.1-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.1-fm27.2/FMMetaScout-Setup-1.5.1-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
+**Install (recommended)** — download [`FMMetaScout-Setup-1.5.2-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.2-fm27.2/FMMetaScout-Setup-1.5.2-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
 
-**Portable** — or download [`FMMetaScout-1.5.1-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.1-fm27.2/FMMetaScout-1.5.1-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
+**Portable** — or download [`FMMetaScout-1.5.2-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.2-fm27.2/FMMetaScout-1.5.2-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
 
 1. **Start FM27** (the supported build above) and **load your save**.
 2. **Start the app** — double-click `FMMetaScout.exe` (or the Start-menu shortcut). It starts the local server hidden and opens a chromeless Edge app window; closing that window stops the server.
@@ -254,7 +254,7 @@ More detail: [`docs/architecture.md`](docs/architecture.md), [`reader/README.md`
 
 - **Read-only.** The reader opens `fm.exe` with query/read rights only and uses `ReadProcessMemory`. It never writes to game memory, never injects a DLL, never edits save files or the game folder.
 - **Local-only server.** Binds `127.0.0.1:8765` only; every request must carry a localhost `Host` header and any non-local `Origin` is rejected (DNS-rebinding / cross-site protection).
-- **Offline.** No accounts, no telemetry, no cloud; the app makes no outbound requests at all. Bundled fonts and scripts. There is no update check or auto-installer; to update, run the new Setup over the old install or replace the folder (your data stays in `%LOCALAPPDATA%`).
+- **Offline.** No accounts, no telemetry, no cloud; scouting data is never uploaded. Bundled fonts and scripts. The only outbound request is `GET https://api.github.com/repos/Friel37/FMMetaScout/releases/latest` (once at launch, and again if you click **Check for updates** in Settings). There is no polling. If a newer release exists, Settings shows a link that opens the GitHub release page. Offline use is unchanged. There is still no auto-download or self-installer; to update, run the new Setup over the old install or replace the folder (your data stays in `%LOCALAPPDATA%`).
 - **Single-player use only.** Not designed for, or tested against, online play.
 
 **Where your data lives**
@@ -293,7 +293,7 @@ The value/interest/role models stem from the FM26-era original and have **not** 
 - **Not an atomic snapshot** — pause the simulation while clicking *New data*.
 - **Estimated in-game date** and FM26-calibrated heuristics (see above).
 - **Very large saves** can stress a browser tab's memory (the viewer detects a crashed load and shows a recovery message); closing FM after the export frees a lot of RAM for the viewer.
-- **Manual updates** — there is no update check or auto-installer; run the new Setup over the old install or replace the folder.
+- **Updates** — the app checks GitHub for a newer release and opens the download page; installing the update is still manual (run the new Setup over the old install or replace the portable folder).
 - **Unsigned binaries** — SmartScreen may warn on first run until the launcher and installer are code-signed.
 - Original FMSuperScout features that this build does **not** carry over include FM26, macOS, the F9 hotkey, preferred-job staff search, agreed-transfer labels, and the original auto-updater.
 
@@ -328,7 +328,7 @@ Double-clicking the launcher again re-opens the window if port `8765` is already
 | `docs\` | [Architecture](docs/architecture.md) · [Reader performance](docs/reader-performance.md) · [Build coupling / re-pin](docs/fm27-build-coupling.md) · [Validation ledger](docs/fm27-validation.md) · [Staff attributes & training ratings](docs/fm27-staff-attributes.md) · screenshots in `docs\img\` |
 | `notices\` | Licenses for bundled Node.js and .NET |
 | `LICENSE` | MIT license (see the copyright notices inside) |
-| `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.5.1-fm27.2`) |
+| `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.5.2-fm27.2`) |
 
 ## 🛠 Build & run from source
 
