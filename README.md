@@ -43,7 +43,7 @@ On a 256,000-player / 67,000-staff save (390 MB dump) the export takes **about 7
 > **Credit where it is due.** FMMetaScout is a derivative of **[FMSuperScout](https://github.com/mavarobli/FMSuperScout)** by **[mavarobli](https://github.com/mavarobli)** — a genuinely excellent open-source scout. Growth tracking, the intake radar, the original meta-score idea, PA meta, player cards, comparison, squad analysis, shortlists, saved presets and the four-language UI all started there. If you play FM26, use a Mac, or want the original installer and update flow, use [the original project](https://github.com/mavarobli/FMSuperScout) and consider [buying its author a coffee](https://ko-fi.com/fmsuperscout). Full lineage is at the [bottom](#-credits--lineage).
 
 <p align="center">
-  <img src="docs/img/players.png" alt="FMMetaScout player table: 256,387 results with CA, PA, Meta, PA Meta, value and wage" width="92%">
+  <img src="docs/img/players.png" alt="FMMetaScout player table: 255,722 results with CA, PA, growth, Meta, PA Meta, value and wage" width="92%">
 </p>
 <p align="center"><sub>The full loaded database in one table: real CA/PA, positional Meta and PA Meta, value, wage and contract.</sub></p>
 
@@ -83,9 +83,9 @@ These are the pieces that are new here, not inherited from the original:
 Growth over time, the intake radar, wonderkid filters, hidden attributes, player cards, three-player comparison, saved presets, women's football (men / women / both), four languages, currency options, and the hide-CA/PA toggle all remain. FMMetaScout is a continuation of that work, specialised for this FM27 build.
 
 <p align="center">
-  <img src="docs/img/profile.png" alt="Player profile with notes, tags, similar players, meta score and attributes" width="92%">
+  <img src="docs/img/profile.png" alt="Player profile with CA/PA, development trends, notes and tags, interest estimate and meta score" width="92%">
 </p>
-<p align="center"><sub>A player profile: CA/PA, notes and tags, similar players, Meta / PA Meta, and the full attribute grid.</sub></p>
+<p align="center"><sub>A player profile: CA/PA, key facts, notes and tags, interest estimate, development trends, best roles, similar players and the full attribute grid.</sub></p>
 
 ## ⚡ Speed
 
@@ -115,9 +115,9 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - Scan feedback: progress bar, "scan appears stalled" warning when FM is closed/crashes mid-scan, "request not picked up" hint, and a version banner if a dump comes from a different game build.
 
 <p align="center">
-  <img src="docs/img/wonderkids.png" alt="Wonderkids filter: 675 results with CA, PA, Meta and PA Meta" width="92%">
+  <img src="docs/img/wonderkids.png" alt="Wonderkids filter: 658 results with CA, PA, growth, Meta and PA Meta" width="92%">
 </p>
-<p align="center"><sub>Wonderkids only: 675 of 256,387 players, sorted by PA Meta.</sub></p>
+<p align="center"><sub>Wonderkids only: 658 of 255,722 players, sorted by CA.</sub></p>
 
 ### 🎛 Search, filters & presets
 - Free-text search on name **and** club.
