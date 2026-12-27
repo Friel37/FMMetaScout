@@ -1,4 +1,4 @@
-# FMMetaScout 1.5.0-fm27.2 — architecture and data flow
+# FMMetaScout 1.6.0-fm27.2 — architecture and data flow
 
 Scope: the shipped portable Windows x64 ZIP (FM27 branch). Derived from a full read of
 `app/*.js`, `app/index.html`, `docs/*`, and from the live runtime directory
@@ -31,7 +31,7 @@ pinned to one exact game build and each game patch needs new evidence.
 | `dist\reader-fm27.1.1-backup\` | 26797085-patched DLL (SHA256 `7B71FD83…393AC1`) from before the 27154886 re-pin (see `docs\fm27-build-27154886-reader-binary-patch.md`), kept for rollback. |
 | `dist\reader-fm27.2.0-backup\` | 27154886-patched DLL (SHA256 `ECE5938A…9196B1`) from before the 27314995 re-pin (see `docs\fm27-build-27314995-reader-binary-patch.md`), kept for rollback. |
 | `app\app.js` | Entire viewer: i18n (nl/en/fr/de), streaming dump parser, virtualised table, filters, profiles, best XI, transfer report, squad analysis, clubs view, history/growth, shortlist, player cards. |
-| `app\index.html`, `style.css` | Shell and styling. |
+| `app\index.html`, `style.css` | Shell and styling: Scout Command Center design system (Fira Sans / Fira Code tokens, dark and Light Mocha themes). |
 | `app\fmf.js` | Reads an existing FM shortlist `.fmf` as byte template and builds a new one. |
 | `app\nations.js` | Nation table keyed by FM's stable nation ID: `[nl, en, fr, de, eu]`. |
 | `docs\fm27-validation.md` | Build-validation ledger: gate, pinned RVAs, witness players, live counts. |

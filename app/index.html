@@ -13,37 +13,70 @@
 </head>
 <body>
 <header id="topbar">
-  <button id="btn-sidebar" data-i18n-title="filters" title="Filters">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  <button id="btn-sidebar" type="button" data-i18n-title="filters" title="Filters" aria-label="Filters">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
   </button>
-  <img id="brand-logo" src="logo.svg" alt="" width="26" height="26">
-  <h1>FM<span>Meta</span>Scout</h1>
-  <nav>
-    <button id="tab-players" class="tab active" data-i18n="players">Spelers</button>
-    <button id="tab-staff" class="tab" data-i18n="staff">Staf</button>
-    <button id="tab-shortlist" class="tab">
-      <svg class="star-ic" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55-4.76-4.64 6.58-.96z"/></svg>
-      <span data-i18n="shortlist">Shortlist</span> <span id="sl-count">0</span></button>
-    <button id="tab-analysis" class="tab" data-i18n="analysis">Analyse</button>
-    <button id="tab-bestxi" class="tab" data-i18n="bestXi">Best XI</button>
-    <button id="tab-clubs" class="tab" data-i18n="clubsTab">Clubs & Divisions</button>
+
+  <div class="brand">
+    <img id="brand-logo" src="logo.svg" alt="" width="34" height="34">
+    <div class="brand-text">
+      <h1>FM<span>Meta</span>Scout</h1>
+      <span class="brand-sub">Scouting Desk</span>
+    </div>
+  </div>
+
+  <nav aria-label="Hoofdnavigatie">
+    <button id="tab-players" class="tab active" type="button">
+      <svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span data-i18n="players">Spelers</span>
+    </button>
+    <button id="tab-staff" class="tab" type="button">
+      <svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+      <span data-i18n="staff">Staf</span>
+    </button>
+    <button id="tab-shortlist" class="tab" type="button">
+      <svg class="ic star-ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55-4.76-4.64 6.58-.96z"/></svg>
+      <span data-i18n="shortlist">Shortlist</span><span id="sl-count">0</span>
+    </button>
+    <button id="tab-analysis" class="tab" type="button">
+      <svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><line x1="8" y1="17" x2="8" y2="11"/><line x1="13" y1="17" x2="13" y2="7"/><line x1="18" y1="17" x2="18" y2="13"/></svg>
+      <span data-i18n="analysis">Analyse</span>
+    </button>
+    <button id="tab-bestxi" class="tab" type="button">
+      <svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+      <span data-i18n="bestXi">Best XI</span>
+    </button>
+    <button id="tab-clubs" class="tab" type="button">
+      <svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+      <span data-i18n="clubsTab">Clubs &amp; divisies</span>
+    </button>
   </nav>
+
+  <div class="topbar-spacer"></div>
   <div id="club-badge" title="Klik = filter op jouw club"></div>
-  <div id="dump-info"></div>
-  <div id="game-date"></div>
-  <button id="btn-fetch" data-i18n-title="fetchTip" title="Ask FM for a new dump">
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-    <span data-i18n="fetch">Nieuwe data</span>
-  </button>
-  <button id="btn-reload" data-i18n-title="reloadTip" title="Reload the last dump">
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-  </button>
-  <button id="btn-settings" data-i18n-title="settings" title="Settings" aria-label="Settings">
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-  </button>
+  <div class="data-stamp">
+    <div id="dump-info"></div>
+    <div id="game-date"></div>
+  </div>
+  <div class="topbar-actions">
+    <button id="btn-fetch" type="button" data-i18n-title="fetchTip" title="Ask FM for a new dump">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span data-i18n="fetch">Nieuwe data</span>
+    </button>
+    <button id="btn-reload" type="button" data-i18n-title="reloadTip" title="Reload the last dump" aria-label="Reload the last dump">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+    </button>
+    <button id="btn-settings" type="button" data-i18n-title="settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </div>
 </header>
+
 <div id="settings-menu" class="hidden">
-  <div class="set-head" data-i18n="settings">Instellingen</div>
+  <div class="set-head">
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span data-i18n="settings">Instellingen</span>
+  </div>
   <div class="set-row"><span data-i18n="themeLabel">Thema</span>
     <select id="sel-theme">
       <option value="dark" data-i18n="themeDark">Donker</option>
@@ -76,23 +109,24 @@
     <input type="checkbox" id="set-hidemeta"></label>
   <div class="set-div"></div>
   <div class="set-row"><span data-i18n="notesLabel">Notities</span>
-    <span style="display:flex; gap:6px;">
-      <button id="btn-notes-export" class="set-link" data-i18n="noteExportBtn">Exporteren</button>
-      <button id="btn-notes-import" class="set-link" data-i18n="noteImportBtn">Importeren…</button>
+    <span class="set-actions">
+      <button id="btn-notes-export" type="button" class="set-link" data-i18n="noteExportBtn">Exporteren</button>
+      <button id="btn-notes-import" type="button" class="set-link" data-i18n="noteImportBtn">Importeren…</button>
     </span></div>
   <div class="set-row"><span><span data-i18n="backupLabel">Shortlist &amp; presets</span></span>
-    <span style="display:flex; gap:6px;">
-      <button id="btn-backup-export" class="set-link" data-i18n="noteExportBtn">Exporteren</button>
-      <button id="btn-backup-import" class="set-link" data-i18n="noteImportBtn">Importeren…</button>
+    <span class="set-actions">
+      <button id="btn-backup-export" type="button" class="set-link" data-i18n="noteExportBtn">Exporteren</button>
+      <button id="btn-backup-import" type="button" class="set-link" data-i18n="noteImportBtn">Importeren…</button>
     </span></div>
+  <div class="set-div"></div>
   <div class="set-about">
     <span id="set-version"></span>
   </div>
   <div class="set-row hidden" id="menu-update">
-    <button id="btn-update" class="set-link set-update"><span class="upd-dot"></span><span id="upd-label" data-i18n="updateAvailable">Update beschikbaar</span>: <span id="upd-ver"></span></button>
+    <button id="btn-update" type="button" class="set-link set-update"><span class="upd-dot"></span><span id="upd-label" data-i18n="updateAvailable">Update beschikbaar</span>: <span id="upd-ver"></span></button>
   </div>
   <div class="set-row" id="menu-check">
-    <button id="btn-check-update" class="set-link" data-i18n="checkUpdates">Updates controleren</button>
+    <button id="btn-check-update" type="button" class="set-link" data-i18n="checkUpdates">Updates controleren</button>
     <span id="upd-status"></span>
   </div>
 </div>
@@ -100,186 +134,202 @@
 <div id="banner" class="hidden"></div>
 <div id="ver-warn" class="hidden"></div>
 <div id="main">
-  <aside id="filters">
-    <div class="fgroup">
+  <aside id="filters" aria-label="Filters">
+    <div class="filters-head">
+      <div class="filters-title">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="var(--bg2)"/><circle cx="15" cy="12" r="2" fill="var(--bg2)"/><circle cx="8" cy="17" r="2" fill="var(--bg2)"/></svg>
+        <span data-i18n="filters">Filters</span>
+        <span id="filter-count" class="filter-count zero">0</span>
+      </div>
+    </div>
+
+    <div class="filters-search">
       <div class="search-wrap">
-        <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
         <input type="text" id="f-name" data-i18n-ph="searchph" placeholder="Zoek naam of club">
+        <kbd class="search-kbd">/</kbd>
       </div>
     </div>
 
-    <div class="fsection" id="fg-presets" data-sec="presets">
-      <div class="fsec-head" data-i18n="presetsTitle">Opgeslagen filters</div>
-      <div id="preset-dd">
-        <button id="preset-dd-btn" type="button" disabled>
-          <span id="preset-dd-label"></span>
-          <svg class="chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    <div class="filters-scroll">
+      <div class="fsection" id="fg-presets" data-sec="presets">
+        <div class="fsec-head" data-i18n="presetsTitle">Opgeslagen filters</div>
+        <div id="preset-dd">
+          <button id="preset-dd-btn" type="button" disabled>
+            <span id="preset-dd-label"></span>
+            <svg class="chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="preset-dd-menu" class="hidden"></div>
+        </div>
+        <button id="btn-preset-save" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span data-i18n="presetSave">Huidige filters opslaan</span>
         </button>
-        <div id="preset-dd-menu" class="hidden"></div>
       </div>
-      <button id="btn-preset-save">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-        <span data-i18n="presetSave">Huidige filters opslaan</span>
-      </button>
-    </div>
 
-    <div class="fsection" id="fg-pitch" data-sec="pitch">
-      <div class="fsec-head" data-i18n="position">Positie</div>
-      <div class="pos-btns">
-        <button type="button" id="btn-pos-all" data-i18n="selectAllPos">Alle posities</button>
-        <button type="button" id="btn-pos-none" data-i18n="clearPos">Geen positie</button>
+      <div class="fsection" id="fg-pitch" data-sec="pitch">
+        <div class="fsec-head" data-i18n="position">Positie</div>
+        <div class="pos-btns">
+          <button type="button" id="btn-pos-all" data-i18n="selectAllPos">Alle posities</button>
+          <button type="button" id="btn-pos-none" data-i18n="clearPos">Geen positie</button>
+        </div>
+        <div id="pitch-wrap"></div>
       </div>
-      <div id="pitch-wrap"></div>
-    </div>
 
-    <div class="fsection" id="fg-gender" style="display:none">
-      <div class="fsec-head" data-i18n="genderLabel">Geslacht</div>
-      <select id="f-gender">
-        <option value="" data-i18n="dbBoth">Beide</option>
-        <option value="m" data-i18n="dbMen">Mannen</option>
-        <option value="v" data-i18n="dbWomen">Vrouwen</option>
-      </select>
-    </div>
+      <div class="fsection" id="fg-gender" style="display:none">
+        <div class="fsec-head" data-i18n="genderLabel">Geslacht</div>
+        <select id="f-gender">
+          <option value="" data-i18n="dbBoth">Beide</option>
+          <option value="m" data-i18n="dbMen">Mannen</option>
+          <option value="v" data-i18n="dbWomen">Vrouwen</option>
+        </select>
+      </div>
 
-    <div class="fgroup" id="fg-staffrole" style="display:none">
-      <label data-i18n="staffrole">Staf-rol</label>
-      <select id="f-staffrole"><option value="">–</option></select>
-    </div>
+      <div class="fgroup" id="fg-staffrole" style="display:none">
+        <label data-i18n="staffrole">Staf-rol</label>
+        <select id="f-staffrole"><option value="">–</option></select>
+      </div>
 
-    <div class="fgroup" id="fg-stafflist" style="display:none">
-      <label data-i18n="staffList">Staf-lijst</label>
-      <select id="f-stafflist">
-        <option value="train" data-i18n="staffListTrain">Trainingsbeoordeling</option>
-        <option value="coach" data-i18n="staffListCoach">Coaching + Mentaal</option>
-        <option value="knowledge" data-i18n="staffListKnowledge">Kennis + Mentaal</option>
-        <option value="medical" data-i18n="staffListMedical">Medisch + Mentaal</option>
-      </select>
-    </div>
+      <div class="fgroup" id="fg-stafflist" style="display:none">
+        <label data-i18n="staffList">Staf-lijst</label>
+        <select id="f-stafflist">
+          <option value="train" data-i18n="staffListTrain">Trainingsbeoordeling</option>
+          <option value="coach" data-i18n="staffListCoach">Coaching + Mentaal</option>
+          <option value="knowledge" data-i18n="staffListKnowledge">Kennis + Mentaal</option>
+          <option value="medical" data-i18n="staffListMedical">Medisch + Mentaal</option>
+        </select>
+      </div>
 
-    <div class="fsection" data-sec="training" id="fg-training" style="display:none">
-      <div class="fsec-head" data-i18n="trSection">Training</div>
-      <div class="frow"><span data-i18n="trCat">Categorie</span>
-        <select id="f-tr-cat"><option value="">–</option></select></div>
-      <div class="frow"><span data-i18n="trMinStars">Min. sterren</span>
-        <select id="f-tr-min">
-          <option value="0" data-i18n="all">Alle</option>
-          <option value="1">0.5★</option>
-          <option value="2">1.0★</option>
-          <option value="3">1.5★</option>
-          <option value="4">2.0★</option>
-          <option value="5">2.5★</option>
-          <option value="6">3.0★</option>
-          <option value="7">3.5★</option>
-          <option value="8">4.0★</option>
-          <option value="9">4.5★</option>
-          <option value="10">5.0★</option>
-        </select></div>
-      <label class="chk"><input type="checkbox" id="f-tr-dual"> <span data-i18n="trDualRole">Dubbele rol</span></label>
-      <div class="frow"><span data-i18n="trWorkload">Werkdruk %</span>
-        <input type="number" id="f-tr-time" min="0" max="100" step="5" value="100"></div>
-    </div>
+      <div class="fsection" data-sec="training" id="fg-training" style="display:none">
+        <div class="fsec-head" data-i18n="trSection">Training</div>
+        <div class="frow"><span data-i18n="trCat">Categorie</span>
+          <select id="f-tr-cat"><option value="">–</option></select></div>
+        <div class="frow"><span data-i18n="trMinStars">Min. sterren</span>
+          <select id="f-tr-min">
+            <option value="0" data-i18n="all">Alle</option>
+            <option value="1">0.5★</option>
+            <option value="2">1.0★</option>
+            <option value="3">1.5★</option>
+            <option value="4">2.0★</option>
+            <option value="5">2.5★</option>
+            <option value="6">3.0★</option>
+            <option value="7">3.5★</option>
+            <option value="8">4.0★</option>
+            <option value="9">4.5★</option>
+            <option value="10">5.0★</option>
+          </select></div>
+        <label class="chk"><input type="checkbox" id="f-tr-dual"> <span data-i18n="trDualRole">Dubbele rol</span></label>
+        <div class="frow"><span data-i18n="trWorkload">Werkdruk %</span>
+          <input type="number" id="f-tr-time" min="0" max="100" step="5" value="100"></div>
+      </div>
 
-    <div class="fsection" data-sec="role" id="fg-role">
-      <div class="fsec-head" data-i18n="roleFit">Tactische rol</div>
-      <select id="f-role"></select>
-    </div>
+      <div class="fsection" data-sec="role" id="fg-role">
+        <div class="fsec-head" data-i18n="roleFit">Tactische rol</div>
+        <select id="f-role"></select>
+      </div>
 
-    <div class="fsection" data-sec="quality">
-      <div class="fsec-head" data-i18n="quality">Kwaliteit &amp; leeftijd</div>
-      <div class="frow"><span data-i18n="age">Leeftijd</span><div class="range2"><input type="number" id="f-age-min" placeholder="–">–<input type="number" id="f-age-max" placeholder="–"></div></div>
-      <div class="frow capa-row"><span>CA</span><div class="range2"><input type="number" id="f-ca-min" placeholder="–">–<input type="number" id="f-ca-max" placeholder="–"></div></div>
-      <div class="frow capa-row"><span>PA</span><div class="range2"><input type="number" id="f-pa-min" placeholder="–">–<input type="number" id="f-pa-max" placeholder="–"></div></div>
-      <div class="frow meta-row" id="f-meta-row"><span>Meta <span class="col-help" data-help="metaHint">?</span></span><div class="range2"><input type="number" id="f-meta-min" placeholder="–">–<input type="number" id="f-meta-max" placeholder="–"></div></div>
-      <div class="frow meta-row capa-row" id="f-metapa-row"><span><span data-i18n="c_metapa">PA meta</span> <span class="col-help" data-help="metaPaHint">?</span></span><div class="range2"><input type="number" id="f-metapa-min" placeholder="–">–<input type="number" id="f-metapa-max" placeholder="–"></div></div>
-      <div class="frow" id="f-worldrep-row"><span data-i18n="c_worldrep">Wereldrep.</span><div class="range2"><input type="number" id="f-worldrep-min" min="0" step="100" placeholder="–">–<input type="number" id="f-worldrep-max" min="0" step="100" placeholder="–"></div></div>
-      <div class="frow" id="f-clubrep-row"><span data-i18n="c_clubrep">Clubrep.</span><div class="range2"><input type="number" id="f-clubrep-min" min="0" step="100" placeholder="–">–<input type="number" id="f-clubrep-max" min="0" step="100" placeholder="–"></div></div>
-      <label class="chk capa-row" id="f-wonderkid-row"><input type="checkbox" id="f-wonderkid"> <span data-i18n="wonderkidOnly">Alleen wonderkids</span> <span class="col-help" data-help="wonderkidHint">?</span></label>
-      <button id="btn-adv" type="button"></button>
-    </div>
+      <div class="fsection" data-sec="quality">
+        <div class="fsec-head" data-i18n="quality">Kwaliteit &amp; leeftijd</div>
+        <div class="frow"><span data-i18n="age">Leeftijd</span><div class="range2"><input type="number" id="f-age-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-age-max" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow capa-row"><span>CA</span><div class="range2"><input type="number" id="f-ca-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-ca-max" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow capa-row"><span>PA</span><div class="range2"><input type="number" id="f-pa-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-pa-max" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow meta-row" id="f-meta-row"><span>Meta <span class="col-help" data-help="metaHint">?</span></span><div class="range2"><input type="number" id="f-meta-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-meta-max" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow meta-row capa-row" id="f-metapa-row"><span><span data-i18n="c_metapa">PA meta</span> <span class="col-help" data-help="metaPaHint">?</span></span><div class="range2"><input type="number" id="f-metapa-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-metapa-max" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow" id="f-worldrep-row"><span data-i18n="c_worldrep">Wereldrep.</span><div class="range2"><input type="number" id="f-worldrep-min" min="0" step="100" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-worldrep-max" min="0" step="100" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow" id="f-clubrep-row"><span data-i18n="c_clubrep">Clubrep.</span><div class="range2"><input type="number" id="f-clubrep-min" min="0" step="100" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-clubrep-max" min="0" step="100" placeholder="–" aria-label="Max"></div></div>
+        <label class="chk capa-row" id="f-wonderkid-row"><input type="checkbox" id="f-wonderkid"> <span data-i18n="wonderkidOnly">Alleen wonderkids</span> <span class="col-help" data-help="wonderkidHint">?</span></label>
+        <button id="btn-adv" type="button"></button>
+      </div>
 
-    <div class="fsection" data-sec="development" id="fg-development" style="display:none">
-      <div class="fsec-head" data-i18n="development">Ontwikkeling</div>
-      <div class="frow"><span data-i18n="histPeriod">Periode</span>
-        <select id="f-hist-period">
-          <option value="last" data-i18n="hp_last">Sinds vorige dump</option>
-          <option value="m6" data-i18n="hp_m6">Afgelopen 6 maanden</option>
-          <option value="y1" data-i18n="hp_y1">Afgelopen jaar</option>
-          <option value="season" data-i18n="hp_season">Dit seizoen</option>
-          <option value="all" data-i18n="hp_all">Sinds we meten</option>
-        </select></div>
-      <div class="frow"><span><span data-i18n="growthRange">Groei</span> <span class="col-help" data-help="growthHint">?</span></span>
-        <div class="range2"><input type="number" id="f-growth-min" placeholder="–">–<input type="number" id="f-growth-max" placeholder="–"></div></div>
-      <label class="chk"><input type="checkbox" id="f-new"> <span data-i18n="onlyNew">Alleen nieuwe spelers</span> <span class="col-help" data-help="onlyNewHint">?</span></label>
-    </div>
+      <div class="fsection" data-sec="development" id="fg-development" style="display:none">
+        <div class="fsec-head" data-i18n="development">Ontwikkeling</div>
+        <div class="frow"><span data-i18n="histPeriod">Periode</span>
+          <select id="f-hist-period">
+            <option value="last" data-i18n="hp_last">Sinds vorige dump</option>
+            <option value="m6" data-i18n="hp_m6">Afgelopen 6 maanden</option>
+            <option value="y1" data-i18n="hp_y1">Afgelopen jaar</option>
+            <option value="season" data-i18n="hp_season">Dit seizoen</option>
+            <option value="all" data-i18n="hp_all">Sinds we meten</option>
+          </select></div>
+        <div class="frow"><span><span data-i18n="growthRange">Groei</span> <span class="col-help" data-help="growthHint">?</span></span>
+          <div class="range2"><input type="number" id="f-growth-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-growth-max" placeholder="–" aria-label="Max"></div></div>
+        <label class="chk"><input type="checkbox" id="f-new"> <span data-i18n="onlyNew">Alleen nieuwe spelers</span> <span class="col-help" data-help="onlyNewHint">?</span></label>
+      </div>
 
-    <div class="fsection" data-sec="physical" id="fg-physical">
-      <div class="fsec-head" data-i18n="physical">Fysiek</div>
-      <div class="frow"><span data-i18n="heightCm">Lengte (cm)</span><div class="range2"><input type="number" id="f-height-min" placeholder="–">–<input type="number" id="f-height-max" placeholder="–"></div></div>
-      <div class="frow"><span data-i18n="foot">Voet</span>
-        <select id="f-foot"><option value="" data-i18n="all">Alle</option></select></div>
-    </div>
+      <div class="fsection" data-sec="physical" id="fg-physical">
+        <div class="fsec-head" data-i18n="physical">Fysiek</div>
+        <div class="frow"><span data-i18n="heightCm">Lengte (cm)</span><div class="range2"><input type="number" id="f-height-min" placeholder="–" aria-label="Min"><span>–</span><input type="number" id="f-height-max" placeholder="–" aria-label="Max"></div></div>
+        <div class="frow"><span data-i18n="foot">Voet</span>
+          <select id="f-foot"><option value="" data-i18n="all">Alle</option></select></div>
+      </div>
 
-    <div class="fsection" data-sec="financial">
-      <div class="fsec-head" data-i18n="financial">Financieel</div>
-      <div class="frow"><span data-i18n="maxvalue">Max. waarde</span><input type="text" id="f-price" placeholder="10M"></div>
-      <div class="frow capa-row"><span data-i18n="maxfee">Max. vraagprijs</span><input type="text" id="f-fee" placeholder="15M"></div>
-      <div class="frow"><span data-i18n="maxwage">Max. loon p/w</span><input type="text" id="f-wage" placeholder="50K"></div>
-    </div>
+      <div class="fsection" data-sec="financial">
+        <div class="fsec-head" data-i18n="financial">Financieel</div>
+        <div class="frow"><span data-i18n="maxvalue">Max. waarde</span><input type="text" id="f-price" placeholder="10M"></div>
+        <div class="frow capa-row"><span data-i18n="maxfee">Max. vraagprijs</span><input type="text" id="f-fee" placeholder="15M"></div>
+        <div class="frow"><span data-i18n="maxwage">Max. loon p/w</span><input type="text" id="f-wage" placeholder="50K"></div>
+      </div>
 
-    <div class="fsection" data-sec="origin">
-      <div class="fsec-head" data-i18n="originComp">Herkomst &amp; competitie</div>
-      <div class="frow"><span data-i18n="nat">Nationaliteit</span><input type="text" id="f-nat" data-i18n-ph="natPh" placeholder="Netherlands"></div>
-      <label class="chk"><input type="checkbox" id="f-eu"> <span data-i18n="euonly">Alleen EU/EEA</span></label>
-      <div class="fgroup" id="fg-div" style="display:none">
-        <label data-i18n="divLabel">Divisie</label>
-        <div id="div-search">
-          <input type="text" id="f-div" autocomplete="off" data-i18n-ph="divSearch" placeholder="Typ een competitie…">
-          <div id="div-suggest" class="hidden"></div>
+      <div class="fsection" data-sec="origin">
+        <div class="fsec-head" data-i18n="originComp">Herkomst &amp; competitie</div>
+        <div class="frow"><span data-i18n="nat">Nationaliteit</span><input type="text" id="f-nat" data-i18n-ph="natPh" placeholder="Netherlands"></div>
+        <label class="chk"><input type="checkbox" id="f-eu"> <span data-i18n="euonly">Alleen EU/EEA</span></label>
+        <div class="fgroup" id="fg-div" style="display:none">
+          <label data-i18n="divLabel">Divisie</label>
+          <div id="div-search">
+            <input type="text" id="f-div" autocomplete="off" data-i18n-ph="divSearch" placeholder="Typ een competitie…">
+            <div id="div-suggest" class="hidden"></div>
+          </div>
         </div>
       </div>
+
+      <div class="fsection" data-sec="availability">
+        <div class="fsec-head" data-i18n="availability">Beschikbaarheid</div>
+        <div class="frow"><span><span data-i18n="interestmin">Wil naar jou ≥</span> <span class="col-help" data-help="interestHint">?</span></span>
+          <select id="f-interest">
+            <option value="0" data-i18n="all">Alle</option>
+            <option value="25" data-i18n="int_small">Klein</option>
+            <option value="45" data-i18n="int_ok">Redelijk</option>
+            <option value="70" data-i18n="int_big">Groot</option>
+          </select></div>
+        <div class="frow"><span data-i18n="tstatus">Transferstatus</span>
+          <select id="f-tstatus">
+            <option value="" data-i18n="all">Alle</option>
+            <option value="sale" data-i18n="tsSale">Te koop</option>
+            <option value="loan" data-i18n="tsLoan">Te huur</option>
+            <option value="any" data-i18n="tsAny">Te koop of te huur</option>
+          </select></div>
+        <div class="frow"><span data-i18n="contractF">Contract</span>
+          <select id="f-contract">
+            <option value="" data-i18n="all">Alle</option>
+            <option value="free" data-i18n="free">Clubloos</option>
+            <option value="exp6" data-i18n="exp6">&lt; 6 mnd</option>
+            <option value="exp12" data-i18n="exp12">&lt; 1 jaar</option>
+          </select></div>
+        <label class="chk"><input type="checkbox" id="f-myclub"> <span data-i18n="myclub">Mijn club</span></label>
+        <div id="myteam-chips" style="display:none"></div>
+        <label class="chk"><input type="checkbox" id="f-shortlist"> <span data-i18n="onlyshortlist">Alleen shortlist</span></label>
+        <div class="frow"><span><span data-i18n="c_note">Notitie</span> <span class="col-help" data-help="noteHint">?</span></span>
+          <select id="f-note"><option value="" data-i18n="all">Alle</option></select></div>
+      </div>
     </div>
 
-    <div class="fsection" data-sec="availability">
-      <div class="fsec-head" data-i18n="availability">Beschikbaarheid</div>
-      <div class="frow"><span><span data-i18n="interestmin">Wil naar jou ≥</span> <span class="col-help" data-help="interestHint">?</span></span>
-        <select id="f-interest">
-          <option value="0" data-i18n="all">Alle</option>
-          <option value="25" data-i18n="int_small">Klein</option>
-          <option value="45" data-i18n="int_ok">Redelijk</option>
-          <option value="70" data-i18n="int_big">Groot</option>
-        </select></div>
-      <div class="frow"><span data-i18n="tstatus">Transferstatus</span>
-        <select id="f-tstatus">
-          <option value="" data-i18n="all">Alle</option>
-          <option value="sale" data-i18n="tsSale">Te koop</option>
-          <option value="loan" data-i18n="tsLoan">Te huur</option>
-          <option value="any" data-i18n="tsAny">Te koop of te huur</option>
-        </select></div>
-      <div class="frow"><span data-i18n="contractF">Contract</span>
-        <select id="f-contract">
-          <option value="" data-i18n="all">Alle</option>
-          <option value="free" data-i18n="free">Clubloos</option>
-          <option value="exp6" data-i18n="exp6">&lt; 6 mnd</option>
-          <option value="exp12" data-i18n="exp12">&lt; 1 jaar</option>
-        </select></div>
-      <label class="chk"><input type="checkbox" id="f-myclub"> <span data-i18n="myclub">Mijn club</span></label>
-      <div id="myteam-chips" style="display:none"></div>
-      <label class="chk"><input type="checkbox" id="f-shortlist"> <span data-i18n="onlyshortlist">Alleen shortlist</span></label>
-      <div class="frow"><span><span data-i18n="c_note">Notitie</span> <span class="col-help" data-help="noteHint">?</span></span>
-        <select id="f-note"><option value="" data-i18n="all">Alle</option></select></div>
+    <div class="filters-foot">
+      <button id="btn-clear" type="button">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+        <span data-i18n="clearfilters">Filters wissen</span>
+      </button>
     </div>
-
-    <button id="btn-clear" data-i18n="clearfilters">Filters wissen</button>
   </aside>
 
   <section id="content">
     <div id="sl-bar" class="hidden">
-      <button id="btn-export">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <button id="btn-export" type="button">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         <span data-i18n="exportcsv">Shortlist exporteren (CSV)</span>
       </button>
-      <button id="btn-export-fm">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
+      <button id="btn-export-fm" type="button">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>
         <span data-i18n="exportfm">Exporteren naar FM27</span>
       </button>
     </div>
@@ -293,78 +343,79 @@
     </div>
     <div id="analysis" class="hidden"></div>
     <div id="bestxi" class="hidden"></div>
-    <div id="clubs-view" class="hidden" style="overflow-y: auto; height: 100%;"></div>
-    <div id="empty-state">
-      <div class="es-icon">
-        <svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
-          <circle cx="32" cy="32" r="28"/>
-          <polygon points="32,22 42,29.5 38,41 26,41 22,29.5" fill="currentColor" stroke="none"/>
-          <path d="M32 22V8 M42 29.5 55.5 24.5 M38 41l8.5 11 M26 41l-8.5 11 M22 29.5 8.5 24.5"/>
-        </svg>
+    <div id="clubs-view" class="hidden"></div>
+    <div id="empty-state" class="hidden">
+      <div class="es-card">
+        <div class="es-icon">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="32" cy="32" r="28"/>
+            <polygon points="32,22 42,29.5 38,41 26,41 22,29.5" fill="currentColor" stroke="none"/>
+            <path d="M32 22V8 M42 29.5 55.5 24.5 M38 41l8.5 11 M26 41l-8.5 11 M22 29.5 8.5 24.5"/>
+          </svg>
+        </div>
+        <div id="es-normal">
+          <h2 data-i18n="nodata">Nog geen data geladen</h2>
+          <ol class="es-steps">
+            <li data-i18n-html="step1"></li>
+            <li data-i18n-html="step2"></li>
+            <li data-i18n-html="step3"></li>
+          </ol>
+        </div>
+        <div id="es-error" class="hidden"></div>
+        <div id="es-setup" class="hidden"></div>
       </div>
-      <div id="es-normal">
-        <h2 data-i18n="nodata">Nog geen data geladen</h2>
-        <ol class="es-steps">
-          <li data-i18n-html="step1"></li>
-          <li data-i18n-html="step2"></li>
-          <li data-i18n-html="step3"></li>
-        </ol>
-      </div>
-      <div id="es-error" class="hidden"></div>
-      <div id="es-setup" class="hidden"></div>
     </div>
   </section>
 
   <div id="detail-backdrop" class="hidden"></div>
   <aside id="detail" class="hidden">
-    <button id="detail-close">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    <button id="detail-close" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
     <div id="detail-body"></div>
   </aside>
 </div>
 
-<div id="mercatoModal" class="hidden" style="position: fixed; inset: 0; background: var(--overlay-strong); backdrop-filter: blur(4px); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px;">
-  <div style="background: var(--bg); width: 100%; max-width: 1000px; height: 90vh; border: 1px solid var(--border); border-radius: 16px; display: flex; flex-direction: column; box-shadow: var(--shadow-3); overflow: hidden;">
-    
-    <div style="padding: 16px 20px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
-      <h2 style="font-size: 19px; font-weight: bold; color: var(--text); margin: 0;" data-i18n="mercatoTitle">Transfer report & improvement targets</h2>
-      <button onclick="closeMercatoModal()" style="background: none; border: none; color: var(--muted); font-size: 21px; cursor: pointer; padding: 4px 8px;">✕</button>
+<div id="mercatoModal" class="hidden">
+  <div class="modal-card mercato-dialog">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <span class="modal-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>
+        <h2 class="modal-title" data-i18n="mercatoTitle">Transfer report &amp; improvement targets</h2>
+      </div>
+      <button type="button" class="modal-x" onclick="closeMercatoModal()" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
 
-    <div style="padding: 12px 20px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; flex-shrink: 0; font-size: 13px;">
-      <div style="display: flex; flex-direction: column; gap: 2px;">
-        <span style="color: var(--muted); font-size: 11px; font-weight: bold; text-transform: uppercase;" data-i18n="mercatoInterestMin">Min. player interest</span>
-        <select id="mercato-filter-interest" onchange="openMercatoModal()" style="background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 6px;">
+    <div class="mercato-filters">
+      <label class="mf-field">
+        <span class="mf-label" data-i18n="mercatoInterestMin">Min. player interest</span>
+        <select id="mercato-filter-interest" onchange="openMercatoModal()">
           <option value="0" data-i18n="mercatoAll">All (no filter)</option>
           <option value="25" data-i18n="int_small">Low</option>
           <option value="45" data-i18n="int_ok">Fair</option>
           <option value="70" data-i18n="int_big">High</option>
         </select>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 2px;">
-        <span style="color: var(--muted); font-size: 11px; font-weight: bold; text-transform: uppercase;" data-i18n="mercatoMaxPrice">Max. price (€ / £)</span>
-        <input type="text" id="mercato-filter-price" placeholder="e.g. 20M" oninput="openMercatoModal()" style="background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 6px; width: 100px;">
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 2px;">
-        <span style="color: var(--muted); font-size: 11px; font-weight: bold; text-transform: uppercase;" data-i18n="mercatoAttainableOnly">Attainable only</span>
-        <label style="display: flex; align-items: center; gap: 6px; height: 26px; cursor: pointer; color: var(--text); font-weight: bold;">
-          <input type="checkbox" id="mercato-filter-attainable" onchange="openMercatoModal()" style="width: 14px; height: 14px; accent-color: var(--accent);"> <span data-i18n="mercatoAttainableHint">Listed / free / expiring</span>
-        </label>
-      </div>
-
-      <div style="display: flex; flex-direction: column; gap: 2px;">
-        <span style="color: var(--muted); font-size: 11px; font-weight: bold; text-transform: uppercase;">Q/P Min</span>
-        <input type="number" id="mercato-filter-qp" placeholder="e.g. 0.5" step="0.1" oninput="openMercatoModal()" style="background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 6px; width: 80px;">
-      </div>
+      </label>
+      <label class="mf-field">
+        <span class="mf-label" data-i18n="mercatoMaxPrice">Max. price (€ / £)</span>
+        <input type="text" id="mercato-filter-price" placeholder="e.g. 20M" oninput="openMercatoModal()">
+      </label>
+      <label class="mf-field mf-check">
+        <span class="mf-label" data-i18n="mercatoAttainableOnly">Attainable only</span>
+        <span class="mf-checkline"><input type="checkbox" id="mercato-filter-attainable" onchange="openMercatoModal()"> <span data-i18n="mercatoAttainableHint">Listed / free / expiring</span></span>
+      </label>
+      <label class="mf-field mf-narrow">
+        <span class="mf-label">Q/P Min</span>
+        <input type="number" id="mercato-filter-qp" placeholder="e.g. 0.5" step="0.1" oninput="openMercatoModal()">
+      </label>
     </div>
 
-    <div id="mercatoModalContent" style="padding: 20px; overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 12px;"></div>
+    <div id="mercatoModalContent"></div>
 
-    <div style="padding: 12px 20px; background: var(--bg2); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; flex-shrink: 0;">
-      <button onclick="closeMercatoModal()" style="background: var(--accent); color: var(--on-accent); border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;" data-i18n="closeBtn">Close</button>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-primary" onclick="closeMercatoModal()" data-i18n="closeBtn">Close</button>
     </div>
   </div>
 </div>

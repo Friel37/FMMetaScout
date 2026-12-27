@@ -13,6 +13,8 @@
 <p align="center">
   <a href="https://github.com/Friel37/FMMetaScout/releases/latest"><strong>Download</strong></a>
   ·
+  <a href="https://github.com/Friel37/FMMetaScout/tree/main">Source</a>
+  ·
   <a href="#-how-this-differs-from-fmsuperscout">How it differs</a>
   ·
   <a href="#-quick-start">Quick start</a>
@@ -25,7 +27,7 @@
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-0078D6">
   <img alt="Football Manager 27" src="https://img.shields.io/badge/Football%20Manager-27%20%C2%B7%2027.2.1%2B2536568-1f6feb">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.2--fm27.2-16a34a">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.6.0--fm27.2-16a34a">
   <img alt="Export speed" src="https://img.shields.io/badge/322k%20people%20%E2%86%92%20~7%20s-reader%20export-f59e0b">
   <img alt="Network" src="https://img.shields.io/badge/network-local%20only%20%C2%B7%20optional%20GitHub%20update%20check-6b7280">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
@@ -59,7 +61,7 @@ FMMetaScout keeps the original idea — pull the FM database into a local viewer
 | **Staff** | Role, preferred job and suitability | **FM27 training star ratings** across nine categories, with dual-role and workload simulation, plus Authority / Adaptability |
 | **Squad tools** | Squad analysis, comparison, shortlist | Adds **Best XI**, **contract & wage planner**, **spread chart**, **transfer report**, **clubs & divisions** browser |
 | **Scouting workflow** | Filters, presets, CSV shortlist | Adds **notes & tags**, **similar players**, **Export to FM27** (`.fmf` shortlist), current-view CSV, backup/restore |
-| **Look & launch** | Installer / `.dmg`, optional auto-update | Per-user installer **or** portable ZIP, chromeless Edge app window, Dark or **Light Mocha** theme, Settings update check that opens the GitHub release page (install is still manual) |
+| **Look & launch** | Installer / `.dmg`, optional auto-update | Redesigned **Scout Command Center** UI with locally bundled Fira Sans / Fira Code, per-user installer **or** portable ZIP, chromeless Edge app window, Dark or **Light Mocha** theme, Settings update check that opens the GitHub release page (install is still manual) |
 
 ### Added in FMMetaScout
 
@@ -180,7 +182,7 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 ### 🌍 Languages, theme & settings
 - **Nederlands, English, Français, Deutsch** for the whole UI.
 - Currency £/€/$, wage per week/month/year, profile mode (side panel or popup).
-- **Theme**: Dark (default) or **Light Mocha**.
+- **Theme**: Dark (default) or **Light Mocha**, both rebuilt on the 1.6 design system (Fira Sans UI, Fira Code numerals, floodlight-lime and sky-blue accents, icon-led navigation).
 - **Database**: men / women / both (applies from the next export).
 - Toggles to **hide CA/PA, hidden stats and meta** if you consider them cheating.
 
@@ -212,9 +214,9 @@ Anything else is rejected with a clear message instead of producing quiet garbag
 
 ## 🚀 Quick start
 
-**Install (recommended)** — download [`FMMetaScout-Setup-1.5.2-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.2-fm27.2/FMMetaScout-Setup-1.5.2-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
+**Install (recommended)** — download [`FMMetaScout-Setup-1.6.0-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.6.0-fm27.2/FMMetaScout-Setup-1.6.0-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
 
-**Portable** — or download [`FMMetaScout-1.5.2-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.5.2-fm27.2/FMMetaScout-1.5.2-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
+**Portable** — or download [`FMMetaScout-1.6.0-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.6.0-fm27.2/FMMetaScout-1.6.0-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
 
 1. **Start FM27** (the supported build above) and **load your save**.
 2. **Start the app** — double-click `FMMetaScout.exe` (or the Start-menu shortcut). It starts the local server hidden and opens a chromeless Edge app window; closing that window stops the server.
@@ -318,7 +320,7 @@ Double-clicking the launcher again re-opens the window if port `8765` is already
 |---|---|
 | `FMMetaScout.exe` | Launcher (C# source in `launcher\`): starts the local server hidden and lets it open the app window; `/browser` runs the console + default browser. Built by `tools\build-launcher.ps1` |
 | `Start FMMetaScout.cmd` | Console/browser fallback launcher |
-| `app\` | Local web app: `server.js`, `app.js`, `index.html`, `style.css`, `nations.js`, `fmf.js`, `reader-process.js`, `logo.svg`, `logo.ico`, bundled DM Sans font |
+| `app\` | Local web app: `server.js`, `app.js`, `index.html`, `style.css`, `nations.js`, `fmf.js`, `reader-process.js`, `logo.svg`, `logo.ico`, bundled Fira Sans, Fira Code and DM Sans fonts (`app\fonts\`) |
 | `launcher\Program.cs` | C# source of the launcher (compiled with the in-box .NET Framework compiler — no SDK needed) |
 | `installer\FMMetaScout.iss` | Inno Setup script for `FMMetaScout-Setup-<version>.exe` (per-user install, no admin, Start-menu shortcut, uninstaller) |
 | `tools\` | Release tooling: `make-icon.ps1`, `build-launcher.ps1`, `build-release.ps1` |
@@ -328,7 +330,7 @@ Double-clicking the launcher again re-opens the window if port `8765` is already
 | `docs\` | [Architecture](docs/architecture.md) · [Reader performance](docs/reader-performance.md) · [Build coupling / re-pin](docs/fm27-build-coupling.md) · [Validation ledger](docs/fm27-validation.md) · [Staff attributes & training ratings](docs/fm27-staff-attributes.md) · screenshots in `docs\img\` |
 | `notices\` | Licenses for bundled Node.js and .NET |
 | `LICENSE` | MIT license (see the copyright notices inside) |
-| `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.5.2-fm27.2`) |
+| `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.6.0-fm27.2`) |
 
 ## 🛠 Build & run from source
 
@@ -348,7 +350,7 @@ Double-clicking the launcher again re-opens the window if port `8765` is already
 - **FMSuperScout — original project:** [**mavarobli/FMSuperScout**](https://github.com/mavarobli/FMSuperScout), MIT License, Copyright (c) 2026 mavarobli. The concept, the viewer, growth tracking, the intake radar, the first meta-score approach, PA meta, shareable player cards, the value/interest models and much more started there. FMMetaScout is a derivative that specialises that work for this FM27 Windows build. If you want FM26, macOS, F9, or the original installer and update flow, use the original. ☕ [Support the original author](https://ko-fi.com/fmsuperscout).
 - **Meta weighting sources:** [FM-Arena attribute testing](https://fm-arena.com/table/26-player-attributes-testing) and [harvestgreen22's goalkeeper retest](https://fm-arena.com/thread/18816-fm24-i-re-tested-the-goalkeeper-s-attributes-using-newer-test-league/). FMMetaScout applies those ideas as **positional** FM27 tables rather than a single outfield weighting.
 - **FM27 reader lineage:** `BUILD-INFO.json` records source revision `9b04e1e…` of `Laurentiu-Andronache/FMSuperScout`; the FM27 field-layout leads were checked live against the Windows process. Re-pin evidence: [`docs/fm27-build-27314995-reader-binary-patch.md`](docs/fm27-build-27314995-reader-binary-patch.md), [`docs/fm27-build-27154886-reader-binary-patch.md`](docs/fm27-build-27154886-reader-binary-patch.md), [`docs/fm27-build-26797085-reader-binary-patch.md`](docs/fm27-build-26797085-reader-binary-patch.md).
-- **Bundled software:** Node.js (see `notices\Node-LICENSE.txt`), .NET runtime (`notices\DotNet-LICENSE.txt`, `notices\DotNet-THIRD-PARTY-NOTICES.txt`), DM Sans font (`app\fonts\LICENSE`).
+- **Bundled software:** Node.js (see `notices\Node-LICENSE.txt`), .NET runtime (`notices\DotNet-LICENSE.txt`, `notices\DotNet-THIRD-PARTY-NOTICES.txt`), Fira Sans and Fira Code fonts (`app\fonts\OFL-Fira.txt`, `app\fonts\OFL-FiraCode.txt`) and DM Sans (`app\fonts\LICENSE`).
 - **License:** MIT — see [`LICENSE`](LICENSE). It keeps the original copyright notice (© 2026 mavarobli) alongside this project's; if you fork or redistribute, keep both.
 
 ## ⚖️ Disclaimer

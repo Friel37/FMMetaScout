@@ -59,7 +59,7 @@ try {
 const CUR_RATE = { '£': 1, '€': 1.16, '$': 1.35 };
 // App-versie: bij een release gelijk trekken met package.json en BUILD-INFO.json.
 const APP_NAME = 'FMMetaScout';
-const APP_VERSION = '1.5.2-fm27.2';
+const APP_VERSION = '1.6.0-fm27.2';
 
 // ================= i18n =================
 const I18N = {
@@ -777,6 +777,16 @@ const ICON_PATHS = {
   arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   card: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+  bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+  chart: '<path d="M3 3v18h18"/><line x1="8" y1="17" x2="8" y2="11"/><line x1="13" y1="17" x2="13" y2="7"/><line x1="18" y1="17" x2="18" y2="13"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
   // Voetbal: gevulde vijfhoek in het midden, vijf dunne naden naar de rand en korte
   // hints van de randvlakken. Bewust een eigen, dunne lijndikte (1.1): met dikke naden
   // leest dit als een stuurwiel in plaats van een bal (varianten vergeleken 26-07).
@@ -2159,14 +2169,27 @@ const activePos = new Set();
 function buildPitch() {
   const nodes = PITCH.map(([pos, x, y]) =>
     `<g class="pos-node" data-pos="${pos}" transform="translate(${x},${y})">
-       <circle r="7.5"></circle><text>${pos}</text></g>`).join('');
+       <circle r="8.4"></circle><text>${pos}</text></g>`).join('');
   $('pitch-wrap').innerHTML =
-    `<svg viewBox="0 0 100 104" xmlns="http://www.w3.org/2000/svg">
-       <rect x="1" y="1" width="98" height="102" rx="3" style="fill:var(--pitch-bg);stroke:var(--border)"/>
-       <line x1="1" y1="52" x2="99" y2="52" style="stroke:var(--pitch-line)"/>
-       <circle cx="50" cy="52" r="10" fill="none" style="stroke:var(--pitch-line)"/>
-       <rect x="30" y="1" width="40" height="14" fill="none" style="stroke:var(--pitch-line)"/>
-       <rect x="30" y="89" width="40" height="14" fill="none" style="stroke:var(--pitch-line)"/>
+    `<svg viewBox="0 0 100 104" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escHtml(t('position'))}">
+       <defs>
+         <linearGradient id="pitch-grad" x1="0" y1="0" x2="0" y2="1">
+           <stop offset="0" stop-color="var(--pitch-bg-hi)"/><stop offset="1" stop-color="var(--pitch-bg)"/>
+         </linearGradient>
+         <pattern id="pitch-stripes" width="12" height="12" patternUnits="userSpaceOnUse">
+           <rect width="6" height="12" fill="var(--pitch-stripe)"/>
+         </pattern>
+       </defs>
+       <rect x="1" y="1" width="98" height="102" rx="5" fill="url(#pitch-grad)" stroke="var(--pitch-edge)" stroke-width="1"/>
+       <rect x="1" y="1" width="98" height="102" rx="5" fill="url(#pitch-stripes)" opacity=".5"/>
+       <g fill="none" stroke="var(--pitch-line)" stroke-width=".6">
+         <line x1="1" y1="52" x2="99" y2="52"/>
+         <circle cx="50" cy="52" r="10"/>
+         <rect x="30" y="1" width="40" height="14"/>
+         <rect x="30" y="89" width="40" height="14"/>
+         <rect x="40" y="1" width="20" height="5.5"/>
+         <rect x="40" y="97.5" width="20" height="5.5"/>
+       </g>
        ${nodes}
      </svg>`;
   $('pitch-wrap').querySelectorAll('.pos-node').forEach(n => {
@@ -2959,7 +2982,10 @@ function applyFilters() {
     return true;
   });
   sortRows();
-  renderChips(buildChips());
+  const chips = buildChips();
+  renderChips(chips);
+  const fc = $('filter-count');
+  if (fc) { fc.textContent = chips.length; fc.classList.toggle('zero', !chips.length); }
   updateSecDots();
   // Alleen de rijen; de kolomkoppen hangen niet van filters af. Aanroepers die de
   // kolomset wél veranderen (modus, taal, verborgen stats, nieuwe dump) doen zelf
@@ -3308,7 +3334,7 @@ function sortRows() {
 }
 
 // ---------- gevirtualiseerde tabel ----------
-let ROW_H = 28;              // wordt na de eerste render gemeten (zoom/DPI-onafhankelijk)
+let ROW_H = 32;              // wordt na de eerste render gemeten (zoom/DPI-onafhankelijk)
 let renderQueued = false;
 let resizing = false;        // true tijdens/vlak na kolombreedte slepen (onderdrukt sorteer-klik)
 // Meet de echte rijhoogte zodat spacer + translateY exact kloppen (voorkomt drift/verdwijnende lijnen).
@@ -3946,10 +3972,17 @@ function showDetail(p) {
     <div class="capa-track"><span class="capa-pa" style="width:${Math.min(100, (p.pa ?? 0) / 2)}%"></span><span class="capa-ca" style="width:${Math.min(100, (p.ca ?? 0) / 2)}%"></span></div>
   </div>` : '';
   const inCmp = state.compare.includes(p.id);
-  let html = `<h2>${escHtml(p.name)} <span class="detail-star ${on ? 'on' : ''}" data-star="${p.id}">${starSvg(18)}</span>
-    <button class="copybtn" title="${t('copyBtnTip')}">${icon('clipboard', 13)}</button>
-    <button class="cmpbtn ${inCmp ? 'on' : ''}" title="${t('addCompare')}">${icon('compare', 13)}</button>${isPlayer && p.attrs ? `<button class="cardbtn" title="${t('cardBtnTip')}">${icon('card', 13)}</button>` : ''}</h2>
-  <div class="sub">${getAge(p)} · ${escHtml(natsLabel(p))}${isEu(p) ? ' · <span class="eu-yes">EU</span>' : ''} · ${clubLabel(p)}${p.div ? ` · <span class="dim">${escHtml(p.div)}</span>` : ''}</div>
+  let html = `<div class="detail-head">
+    <div class="detail-title">
+      <h2>${escHtml(p.name)}</h2>
+      <div class="sub">${getAge(p)} · ${escHtml(natsLabel(p))}${isEu(p) ? ' · <span class="eu-yes">EU</span>' : ''} · ${clubLabel(p)}${p.div ? ` · <span class="dim">${escHtml(p.div)}</span>` : ''}</div>
+    </div>
+    <div class="detail-actions">
+      <button type="button" class="detail-star ${on ? 'on' : ''}" data-star="${p.id}" title="${t('shortlist')}" aria-label="${t('shortlist')}">${starSvg(17)}</button>
+      <button type="button" class="copybtn" title="${t('copyBtnTip')}" aria-label="${t('copyBtnTip')}">${icon('clipboard', 14)}</button>
+      <button type="button" class="cmpbtn ${inCmp ? 'on' : ''}" title="${t('addCompare')}" aria-label="${t('addCompare')}">${icon('compare', 14)}</button>${isPlayer && p.attrs ? `<button type="button" class="cardbtn" title="${t('cardBtnTip')}" aria-label="${t('cardBtnTip')}">${icon('card', 14)}</button>` : ''}
+    </div>
+  </div>
   ${recentStripHtml(p)}
   ${gauge}
   <div class="kv">
@@ -4775,7 +4808,7 @@ function openCompare() {
       panels = `<div class="cmp-panels"><div>${leftStack}</div><div>${rightStack}</div></div>`;
   }
 
-  const cols = two ? '130px 1fr 1fr 72px' : `130px repeat(${n}, 1fr)`;
+  const cols = two ? '130px 1fr 1fr 96px' : `130px repeat(${n}, 1fr)`;
   $('compare-inner').innerHTML =
     `<div class="cmp-top"><h2>${t('cmpTitle')}</h2><button id="cmp-close">${icon('x', 15)}</button></div>` +
     `<div class="cmp-scroll">` +
@@ -5009,21 +5042,21 @@ function renderBestXI() {
   if (state.bestXiFormation === 'custom') { renderInteractiveMap(); return; }
 
   const myClub = (state.meta.myClub || '').toLowerCase();
-  let html = `<div class="an-head" style="display:flex; justify-content:space-between; align-items:center; padding: 15px 20px; flex-wrap: wrap; gap: 10px;">
-    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <h2 style="margin:0;">${escHtml(t('bestXiTitle'))}</h2>
-        <button onclick="openMercatoModal()" style="padding: 5px 12px; background: var(--accent); color: var(--on-accent); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">📊 ${escHtml(t('mercatoBtn'))}</button>
-        <button onclick="triggerBestFormationAuto()" style="padding: 5px 12px; background: var(--warn); color: var(--on-warn); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">⚡ ${escHtml(t('findBestXI'))}</button>
-        <button onclick="state.bestXiFormation = 'custom'; renderBestXI();" style="padding: 5px 12px; background: var(--accent2); color: var(--on-accent2); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 13px;">✏️ ${escHtml(t('editTactics'))}</button>
-    </div>
-    <select id="xi-formation" onchange="handleFormationChange()" style="padding: 5px 10px; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 5px; font-weight: bold; cursor: pointer;">
+  const head = `<div class="view-head xi-head">
+    <h2>${icon('shirt', 18)} ${escHtml(t('bestXiTitle'))}</h2>
+    <div class="view-actions">
+      <button type="button" class="btn btn-primary" onclick="openMercatoModal()">${icon('target', 14)} ${escHtml(t('mercatoBtn'))}</button>
+      <button type="button" class="btn btn-amber" onclick="triggerBestFormationAuto()">${icon('bolt', 14)} ${escHtml(t('findBestXI'))}</button>
+      <button type="button" class="btn btn-info" onclick="state.bestXiFormation = 'custom'; renderBestXI();">${icon('edit', 14)} ${escHtml(t('editTactics'))}</button>
+      <select id="xi-formation" class="xi-select" onchange="handleFormationChange()" aria-label="${escHtml(t('bestXi'))}">
         ${Object.keys(XI_FORMATIONS).filter(f => f !== 'custom_active').map(f => `<option value="${f}" ${state.bestXiFormation === f ? 'selected' : ''}>${f}</option>`).join('')}
-        <option value="custom" ${state.bestXiFormation === 'custom' || state.bestXiFormation === 'custom_active' ? 'selected' : ''}>⚙️ ${escHtml(t('customTactics'))}</option>
-    </select>
+        <option value="custom" ${state.bestXiFormation === 'custom' || state.bestXiFormation === 'custom_active' ? 'selected' : ''}>${escHtml(t('customTactics'))}</option>
+      </select>
+    </div>
   </div>`;
 
   if (!myClub) {
-    box.innerHTML = html + `<div class="an-empty" style="text-align:center; padding: 20px;">${escHtml(t('noClubDetected'))}</div>`;
+    box.innerHTML = `<div class="view-page">${head}<div class="an-empty">${escHtml(t('noClubDetected'))}</div></div>`;
     return;
   }
 
@@ -5039,59 +5072,54 @@ function renderBestXI() {
     benchResult = findOptimalLineup(remainingSquad, formation);
   }
 
-  let layoutHtml = `<div style="display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; padding: 20px;">`;
-  let pitchHtml = `<div id="xi-pitch-container" style="position:relative; width:100%; max-width:600px; height:720px; background-color:var(--pitch-bg); border-radius:12px; border:2px solid var(--border); overflow:hidden; box-shadow: var(--shadow-3); flex-shrink: 0;">
-      <div style="position:absolute; top:50%; left:0; right:0; height:2px; background:var(--pitch-line);"></div>
-      <div style="position:absolute; top:50%; left:50%; width:140px; height:140px; border:2px solid var(--pitch-line); border-radius:50%; transform:translate(-50%, -50%);"></div>
-      <div style="position:absolute; top:0; left:30%; width:40%; height:16%; border:2px solid var(--pitch-line); border-top:none;"></div>
-      <div style="position:absolute; bottom:0; left:30%; width:40%; height:16%; border:2px solid var(--pitch-line); border-bottom:none;"></div>`;
+  const lines = `<div class="xi-line xi-half"></div><div class="xi-circle"></div>
+    <div class="xi-box xi-box-top"></div><div class="xi-box xi-box-bottom"></div>
+    <div class="xi-goal xi-goal-top"></div><div class="xi-goal xi-goal-bottom"></div>`;
+  let pitchHtml = `<div id="xi-pitch-container" class="xi-pitch">${lines}`;
 
   if (result && result.lineup) {
     result.lineup.forEach(slot => {
-      let score = slot.score > 0 ? slot.score.toFixed(1) : '–';
-      let name = slot.player ? slot.player.name : t('noPlayer');
-      let cls = slot.score > 0 ? roleClass(slot.score) : '';
-      pitchHtml += `<div style="position:absolute; top:${slot.t}%; left:${slot.l}%; transform:translate(-50%, -50%); text-align:center; color:var(--text); z-index:10; cursor:pointer;" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>
-         <div class="v ${cls}" style="width:38px; height:38px; line-height:38px; border-radius:50%; margin:0 auto; font-weight:bold; background:var(--bg2); border:2px solid var(--border); font-size: 14px;">${score}</div>
-         <div style="font-size: 12px; font-weight:bold; background:var(--bg); color:var(--text); padding:3px 6px; border-radius:4px; margin-top:4px; max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${name}</div>
-         <div style="font-size: 10px; color:var(--muted); margin-top:1px; font-weight:bold;">${roleName(slot.role)}</div>
+      const score = slot.score > 0 ? slot.score.toFixed(1) : '–';
+      const name = slot.player ? slot.player.name : t('noPlayer');
+      const cls = slot.score > 0 ? roleClass(slot.score) : '';
+      pitchHtml += `<div class="xi-slot${slot.player ? ' clickable' : ''}" style="--t:${slot.t}%;--l:${slot.l}%" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>
+        <div class="xi-score ${cls}">${score}</div>
+        <div class="xi-name">${escHtml(name)}</div>
+        <div class="xi-role">${escHtml(roleName(slot.role))}</div>
       </div>`;
     });
   }
   pitchHtml += `</div>`;
 
-  let benchHtml = `<div style="width: 100%; max-width: 320px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; height: 720px; overflow: hidden; flex-shrink: 0;">
-    <div style="padding: 12px 15px; background: var(--bg); border-bottom: 1px solid var(--border); font-weight: bold; color: var(--warn); font-size: 14px;">
-        <span>🪑 ${escHtml(t('xiBench'))}</span>
-    </div>
-    <div style="padding: 12px; overflow-y: auto; flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">`;
+  const benchCount = benchResult && benchResult.lineup ? benchResult.lineup.length : 0;
+  let benchHtml = `<aside class="xi-bench">
+    <div class="xi-bench-head"><span class="xi-bench-title">${icon('list', 15)} ${escHtml(t('xiBench'))}</span><span class="xi-bench-count">${benchCount}</span></div>
+    <div class="xi-bench-list">`;
 
   if (benchResult && benchResult.lineup) {
-    let sortedBench = [...benchResult.lineup];
+    const sortedBench = [...benchResult.lineup];
     sortedBench.sort((a, b) => (Math.abs(a.t - b.t) > 3) ? a.t - b.t : a.l - b.l);
 
     sortedBench.forEach(slot => {
-      let rName = roleName(slot.role).toUpperCase();
-      let sideText = slot.l < 30 ? ` (${t('sideLeft')})` : slot.l > 70 ? ` (${t('sideRight')})` : '';
-      let formatRoleLabel = rName + sideText;
-      let playerName = slot.player ? slot.player.name : t('emptySlot');
-      let scoreVal = slot.score > 0 ? slot.score.toFixed(1) : '–';
-      let cls = slot.score > 0 ? roleClass(slot.score) : '';
-
-      benchHtml += `<div style="background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; ${!slot.player ? 'opacity: 0.5;' : ''}">
-          <div>
-              <div style="font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: bold;">${formatRoleLabel}</div>
-              <div style="font-size: 13px; font-weight: bold; color: var(--text); margin-top: 1px; cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>${playerName}</div>
+      const rName = roleName(slot.role).toUpperCase();
+      const sideText = slot.l < 30 ? ` (${t('sideLeft')})` : slot.l > 70 ? ` (${t('sideRight')})` : '';
+      const formatRoleLabel = rName + sideText;
+      const playerName = slot.player ? slot.player.name : t('emptySlot');
+      const scoreVal = slot.score > 0 ? slot.score.toFixed(1) : '–';
+      const cls = slot.score > 0 ? roleClass(slot.score) : '';
+      benchHtml += `<div class="xi-bench-item${!slot.player ? ' empty' : ''}">
+          <div class="xi-bench-info">
+            <div class="xi-bench-role">${escHtml(formatRoleLabel)}</div>
+            <div class="xi-bench-name" ${slot.player ? `onclick="showDetail(state.players.find(p=>p.id===${slot.player.id}))"` : ''}>${escHtml(playerName)}</div>
           </div>
-          <div class="v ${cls}" style="width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; font-weight: bold; font-size: 12px; background: var(--bg2); border: 1px solid var(--border);">${scoreVal}</div>
-      </div>`;
+          <div class="xi-bench-score ${cls}">${scoreVal}</div>
+        </div>`;
     });
   }
-  benchHtml += `</div></div>`;
-  layoutHtml += pitchHtml + benchHtml + `</div>`;
+  benchHtml += `</div></aside>`;
 
-  let scoreFooter = result && result.score ? `<div style="text-align:center; color:var(--muted); font-size: 16px; margin-top:10px; font-weight:bold;">${escHtml(t('avgMetaXI'))} <strong style="color:var(--ok-fg); font-size: 18px;">${(result.score / 11).toFixed(2)}</strong></div>` : '';
-  box.innerHTML = html + layoutHtml + scoreFooter;
+  const scoreFooter = result && result.score ? `<div class="xi-footer"><span>${escHtml(t('avgMetaXI'))}</span><strong>${(result.score / 11).toFixed(2)}</strong></div>` : '';
+  box.innerHTML = `<div class="view-page">${head}<div class="xi-layout">${pitchHtml}${benchHtml}</div>${scoreFooter}</div>`;
 }
 
 let customSelectedSlots = [];
@@ -5144,26 +5172,28 @@ function renderInteractiveMap() {
   const sideWidths = { 'L': 12, 'CL': 31, 'C': 50, 'CR': 69, 'R': 88 };
   const isReady = customSelectedSlots.length === 11;
 
-  let html = `<div class="an-head" style="display:flex; justify-content:space-between; align-items:center; padding: 15px 20px;">
-      <h2>${escHtml(tf('customTacticsN', { n: customSelectedSlots.length }))}</h2>
-      <div style="display: flex; gap: 10px;">
-          <select id="xi-formation" onchange="handleFormationChange()" style="padding: 5px 10px; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 5px; font-weight: bold; cursor: pointer;">
-              ${Object.keys(XI_FORMATIONS).map(f => `<option value="${f}">${f}</option>`).join('')}
-              <option value="custom" selected>⚙️ ${escHtml(t('customTactics'))}</option>
-          </select>
-          <button onclick="confirmCustomTactics()" ${!isReady ? 'disabled' : ''} style="padding: 6px 14px; background: ${isReady ? 'var(--accent2)' : 'var(--bg3)'}; color: ${isReady ? 'var(--on-accent2)' : 'var(--muted)'}; border: none; border-radius: 6px; font-weight: bold; cursor: ${isReady ? 'pointer' : 'not-allowed'}; font-size: 13px;">${escHtml(t('confirmTactics'))}</button>
+  let html = `<div class="view-page"><div class="view-head xi-head">
+      <h2>${icon('edit', 18)} ${escHtml(tf('customTacticsN', { n: customSelectedSlots.length }))}</h2>
+      <div class="view-actions">
+        <select id="xi-formation" class="xi-select" onchange="handleFormationChange()">
+          ${Object.keys(XI_FORMATIONS).map(f => `<option value="${f}">${f}</option>`).join('')}
+          <option value="custom" selected>${escHtml(t('customTactics'))}</option>
+        </select>
+        <button type="button" class="btn ${isReady ? 'btn-primary' : 'btn-ghost'}" onclick="confirmCustomTactics()" ${!isReady ? 'disabled' : ''}>${icon('check', 14)} ${escHtml(t('confirmTactics'))}</button>
       </div>
-  </div>`;
+    </div>`;
 
-  let pitchHtml = `<div style="position:relative; width:100%; max-width:700px; height:780px; background-color:var(--pitch-bg); margin:20px auto; border-radius:12px; border:2px solid var(--border); overflow:hidden;">`;
+  const lines = `<div class="xi-line xi-half"></div><div class="xi-circle"></div>
+    <div class="xi-box xi-box-top"></div><div class="xi-box xi-box-bottom"></div>
+    <div class="xi-goal xi-goal-top"></div><div class="xi-goal xi-goal-bottom"></div>`;
+  let pitchHtml = `<div class="xi-custom-wrap"><div class="xi-pitch xi-pitch-custom">${lines}`;
   INTERACTIVE_MAP.forEach(slot => {
-      const topPct = lineHeights[slot.line];
-      const leftPct = sideWidths[slot.side] || 50;
-      const isActivated = customSelectedSlots.some(s => s.line === slot.line && s.side === slot.side && s.role === slot.role);
-      const btnStyle = isActivated ? "background: var(--accent2); color: var(--on-accent2); border: 2px solid var(--accent2-line);" : "background: var(--bg2); color: var(--muted); border: 2px dashed var(--pitch-dash);";
-      pitchHtml += `<button onclick="toggleCustomSlot('${slot.line}', '${slot.side}', '${slot.role}')" style="position:absolute; top:${topPct}%; left:${leftPct}%; transform:translate(-50%, -50%); width:52px; height:42px; border-radius:8px; font-weight:bold; font-size: 10px; cursor:pointer; z-index:20; ${btnStyle}">${slot.label}</button>`;
+    const topPct = lineHeights[slot.line];
+    const leftPct = sideWidths[slot.side] || 50;
+    const isActivated = customSelectedSlots.some(s => s.line === slot.line && s.side === slot.side && s.role === slot.role);
+    pitchHtml += `<button type="button" class="xi-slot-btn${isActivated ? ' on' : ''}" style="--t:${topPct}%;--l:${leftPct}%" onclick="toggleCustomSlot('${slot.line}', '${slot.side}', '${slot.role}')">${slot.label}</button>`;
   });
-  pitchHtml += `</div>`;
+  pitchHtml += `</div></div></div>`;
   box.innerHTML = html + pitchHtml;
 }
 
@@ -5241,41 +5271,42 @@ function openMercatoModal() {
     }
   });
 
-  let html = `<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-      <h3 style="color: var(--text); margin: 0;">🎯 ${escHtml(t('mercatoPriority'))}</h3>
-      ${mercatoDismissed.size > 0 ? `<button onclick="resetMercatoDismissed()" style="background: var(--bg3); color: var(--muted); border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer;">🔄 ${escHtml(tf('resetDismissed', { n: mercatoDismissed.size }))}</button>` : ''}
-  </div>`;
+  let html = `<div class="mercato-intro">
+      <h3 class="mercato-h">${icon('target', 15)} ${escHtml(t('mercatoPriority'))}</h3>
+      ${mercatoDismissed.size > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="resetMercatoDismissed()">${icon('refresh', 13)} ${escHtml(tf('resetDismissed', { n: mercatoDismissed.size }))}</button>` : ''}
+    </div>`;
 
   if (suggestions.length === 0) {
-    html += `<div style="text-align: center; color: var(--muted); padding: 40px;">${escHtml(t('noTargets'))}</div>`;
+    html += `<div class="an-empty">${escHtml(t('noTargets'))}</div>`;
   } else {
     html += suggestions.map(group => `
-      <div style="background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px;">
-        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px;">
-          <span style="color: var(--ok-fg); font-weight: bold;">${escHtml(t('mercatoPos'))} ${escHtml(group.role)}</span>
-          <span style="font-size: 13px; color: var(--muted);">${escHtml(t('mercatoStarter'))} <b style="color: var(--text);">${escHtml(group.currentName)}</b> (${group.currentScore.toFixed(1)})</span>
-        </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px;">
+      <section class="mercato-group">
+        <header class="mercato-group-head">
+          <span class="mercato-pos">${icon('shirt', 14)} ${escHtml(t('mercatoPos'))} <b>${escHtml(group.role)}</b></span>
+          <span class="mercato-current">${escHtml(t('mercatoStarter'))} <b>${escHtml(group.currentName)}</b> <span class="mono">(${group.currentScore.toFixed(1)})</span></span>
+        </header>
+        <div class="mercato-targets">
           ${group.targets.map(tgt => {
             const p = tgt.player, iObj = interestEstimate(p), feeObj = feeEstimate(p);
             const feeVal = feeObj.v ?? estValue(p).v ?? 0;
             const qpVal = (feeVal / 1e6) > 0 ? (tgt.dbScore / (feeVal / 1e6)).toFixed(2) : 'Max';
-            return `<div style="position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
-              <button onclick="dismissMercatoTarget(${p.id})" style="position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--muted); cursor: pointer;">✕</button>
-              <div style="font-weight: bold; color: var(--text); cursor: pointer;" onclick="showDetail(state.players.find(x=>x.id===${p.id}))">${escHtml(p.name)}</div>
-              <div style="font-size: 13px; color: var(--muted);">${escHtml(p.club || t('clubless'))} • ${getAge(p) || '?'} ${escHtml(t('yrs'))}</div>
-              <div style="font-size: 12px; color: var(--muted); margin-top: 6px;">
-                <div>${escHtml(t('priceLabel'))} <b style="color: var(--text);">${fmtMoney(feeVal)}</b> | Q/P: <b style="color: var(--ok-fg);">${qpVal}</b></div>
-                <div>${escHtml(t('c_interest'))}: <b style="color: var(--info-fg);">${iObj ? iObj.score : '?'}/100</b></div>
+            return `<article class="mercato-card">
+              <button type="button" class="mercato-dismiss" onclick="dismissMercatoTarget(${p.id})" title="${t('clear')}" aria-label="${t('clear')}">${icon('x', 13)}</button>
+              <div class="mercato-name" onclick="showDetail(state.players.find(x=>x.id===${p.id}))">${escHtml(p.name)}</div>
+              <div class="mercato-meta">${escHtml(p.club || t('clubless'))} · ${getAge(p) || '?'} ${escHtml(t('yrs'))}</div>
+              <div class="mercato-stats">
+                <div><span>${escHtml(t('priceLabel'))}</span><b>${fmtMoney(feeVal)}</b></div>
+                <div><span>Q/P</span><b class="pos">${qpVal}</b></div>
+                <div><span>${escHtml(t('c_interest'))}</span><b class="info">${iObj ? iObj.score : '?'}/100</b></div>
               </div>
-              <div style="margin-top: 10px; display: flex; justify-content: space-between; font-size: 13px;">
+              <div class="mercato-foot">
                 <span>${escHtml(t('c_meta'))}: <b>${tgt.dbScore.toFixed(1)}</b></span>
-                <span style="color: var(--ok-fg); font-weight: bold;">+${tgt.improvement.toFixed(1)} pts</span>
+                <span class="mercato-gain">+${tgt.improvement.toFixed(1)} pts</span>
               </div>
-            </div>`;
+            </article>`;
           }).join('')}
         </div>
-      </div>`).join('');
+      </section>`).join('');
   }
   content.innerHTML = html;
   modal.classList.remove('hidden'); modal.style.display = 'flex';
@@ -5343,63 +5374,66 @@ function renderClubsView() {
     clubsByDiv.get(c.div).push(c);
   });
 
-  let html = `<div style="padding: 20px; max-width: 1400px; margin: 0 auto;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-      <h2>📊 ${escHtml(t('clubsTitle'))}</h2>
-      <input type="text" id="clubs-search-input" value="${escHtml(clubsSearchTerm)}" placeholder="${escHtml(t('clubsSearch'))}" oninput="onClubsSearchInput(this)" style="padding: 8px 14px; background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px;">
+  let html = `<div class="view-page clubs-page">
+    <div class="view-head clubs-head">
+      <h2>${icon('trophy', 18)} ${escHtml(t('clubsTitle'))}</h2>
+      <div class="search-wrap clubs-search">
+        ${icon('search', 14)}
+        <input type="text" id="clubs-search-input" value="${escHtml(clubsSearchTerm)}" placeholder="${escHtml(t('clubsSearch'))}" oninput="onClubsSearchInput(this)">
+      </div>
     </div>`;
 
   if (clubsByDiv.size === 0) {
-    box.innerHTML = html + `<div style="text-align: center; color: var(--muted); padding: 40px;">${escHtml(t('noClubsFound'))}</div></div>`;
+    box.innerHTML = html + `<div class="an-empty">${escHtml(t('noClubsFound'))}</div></div>`;
     return;
   }
 
   divisions.forEach(div => {
     const divClubs = clubsByDiv.get(div.name);
     if (!divClubs || divClubs.length === 0) return;
-    html += `<div style="margin-bottom: 30px;">
-      <div style="background: var(--bg); border: 1px solid var(--border); padding: 12px 16px; display: flex; justify-content: space-between;">
-        <span style="font-weight: bold; color: var(--info-fg);">🏆 ${escHtml(div.name === '__unknown_div__' ? t('divUnknown') : div.name)}</span>
-        <div style="display: flex; gap: 20px; font-size: 13px; color: var(--muted);">
-          <span>${escHtml(t('clubsCount'))} <b style="color: var(--text);">${divClubs.length}</b></span>
-          <span>${escHtml(t('avgMetaShort'))}: <b style="color: var(--ok-fg);">${div.avgMeta.toFixed(1)}</b></span>
-          <span>${escHtml(t('avgPaMetaShort'))}: <b style="color: var(--info-fg);">${div.avgPaMeta.toFixed(1)}</b></span>
+    html += `<section class="div-block">
+      <header class="div-head">
+        <div class="div-name">${icon('trophy', 15)} <span>${escHtml(div.name === '__unknown_div__' ? t('divUnknown') : div.name)}</span></div>
+        <div class="div-stats">
+          <span class="div-stat">${escHtml(t('clubsCount'))} <b>${divClubs.length}</b></span>
+          <span class="div-stat">${escHtml(t('avgMetaShort'))}: <b class="pos">${div.avgMeta.toFixed(1)}</b></span>
+          <span class="div-stat">${escHtml(t('avgPaMetaShort'))}: <b class="info">${div.avgPaMeta.toFixed(1)}</b></span>
         </div>
-      </div>
-      <div style="background: var(--bg2); border: 1px solid var(--border); overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 14px;">
+      </header>
+      <div class="table-scroll">
+        <table class="clubs-table">
           <thead>
-            <tr style="color: var(--muted); border-bottom: 1px solid var(--border); font-size: 12px; text-transform: uppercase;">
-              <th style="padding: 8px 14px;">${escHtml(t('c_club'))}</th>
-              <th style="padding: 8px 14px; text-align: center;">${escHtml(t('proSquad'))}</th>
-              <th style="padding: 8px 14px; text-align: center;">${escHtml(t('avgAgeCol'))}</th>
-              <th style="padding: 8px 14px; text-align: center;">${escHtml(t('avgMetaTop20'))}</th>
-              <th style="padding: 8px 14px; text-align: center;">${escHtml(t('avgPaMetaCol'))}</th>
-              <th style="padding: 8px 14px;">Top Player</th>
-              <th style="padding: 8px 14px; text-align: right;">${escHtml(t('totalValue'))}</th>
+            <tr>
+              <th>${escHtml(t('c_club'))}</th>
+              <th class="num">${escHtml(t('proSquad'))}</th>
+              <th class="num">${escHtml(t('avgAgeCol'))}</th>
+              <th class="num">${escHtml(t('avgMetaTop20'))}</th>
+              <th class="num">${escHtml(t('avgPaMetaCol'))}</th>
+              <th>Top Player</th>
+              <th class="num">${escHtml(t('totalValue'))}</th>
             </tr>
           </thead>
           <tbody>`;
-    divClubs.forEach((c, idx) => {
+    divClubs.forEach(c => {
       const topPlayerName = c.topPlayer ? c.topPlayer.name : '–';
       const topPlayerId = c.topPlayer ? c.topPlayer.id : null;
       // Clubloze spelers zijn geen echte club: daar valt niets op te filteren.
       const canFilter = c.name !== t('clubless');
       const nameCell = canFilter
-        ? `<td class="clubs-name" data-club="${escHtml(c.name)}" data-tip="${escHtml(t('filterClubMulti'))}" style="padding: 10px 14px; font-weight: bold; color: var(--text); cursor: pointer;">${escHtml(c.name)}</td>`
-        : `<td style="padding: 10px 14px; font-weight: bold; color: var(--text);">${escHtml(c.name)}</td>`;
+        ? `<td class="clubs-name" data-club="${escHtml(c.name)}" data-tip="${escHtml(t('filterClubMulti'))}">${escHtml(c.name)}</td>`
+        : `<td class="clubs-name plain">${escHtml(c.name)}</td>`;
 
-      html += `<tr style="border-bottom: 1px solid var(--border); ${idx % 2 === 0 ? 'background: var(--zebra-sim);' : ''}">
+      html += `<tr>
         ${nameCell}
-        <td style="padding: 10px 14px; text-align: center; color: var(--muted);">${c.count}</td>
-        <td style="padding: 10px 14px; text-align: center; color: var(--muted);">${c.avgAge ? c.avgAge.toFixed(1) : '–'}</td>
-        <td style="padding: 10px 14px; text-align: center;"><b style="color: var(--ok-fg);">${c.avgMeta.toFixed(1)}</b></td>
-        <td style="padding: 10px 14px; text-align: center;"><b style="color: var(--info-fg);">${c.avgPaMeta.toFixed(1)}</b></td>
-        <td style="padding: 10px 14px; color: var(--muted); cursor: pointer;" ${topPlayerId ? `onclick="showDetail(state.players.find(x=>x.id===${topPlayerId}))"` : ''}>${escHtml(topPlayerName)}</td>
-        <td style="padding: 10px 14px; text-align: right; color: var(--warn); font-weight: 500;">${fmtMoney(c.totalVal)}</td>
+        <td class="num dim">${c.count}</td>
+        <td class="num dim">${c.avgAge ? c.avgAge.toFixed(1) : '–'}</td>
+        <td class="num"><b class="pos">${c.avgMeta.toFixed(1)}</b></td>
+        <td class="num"><b class="info">${c.avgPaMeta.toFixed(1)}</b></td>
+        <td class="clubs-top" ${topPlayerId ? `onclick="showDetail(state.players.find(x=>x.id===${topPlayerId}))"` : ''}>${escHtml(topPlayerName)}</td>
+        <td class="num clubs-value">${fmtMoney(c.totalVal)}</td>
       </tr>`;
     });
-    html += `</tbody></table></div></div>`;
+    html += `</tbody></table></div></section>`;
   });
   box.innerHTML = html + `</div>`;
   // Clubnaam aanklikken = die club filteren en naar Spelers springen (shift = toevoegen aan
@@ -5504,7 +5538,7 @@ function contractsHtml(squad) {
     </div>`;
   };
   return `<div class="an-block">
-    <div class="an-block-head"><h3>${escHtml(t('anContracts'))}</h3>
+    <div class="an-block-head"><h3>${icon('clipboard', 13)} ${escHtml(t('anContracts'))}</h3>
       <span class="dim">${escHtml(tf('anWageBill', { w: fmtWage(plan.totalWage) + ' ' + wageSuf() }))}</span></div>
     <div class="cw-grid">${plan.buckets.map(card).join('')}</div>
     <div class="cw-foot">${escHtml(tf('anFreeWage', { w: fmtWage(plan.freeWage) + ' ' + wageSuf() }))}${plan.unknown ? ` · ${escHtml(tf('anUnknownContracts', { n: plan.unknown }))}` : ''}</div>
@@ -5536,7 +5570,7 @@ function scanReportHtml() {
   const fresh = r.fresh.map(p => `<span class="sr-p" data-pid="${p.id}">${escHtml(p.name)}</span> <span class="dim">PA ${p.pa || '·'}</span>`).join('<br>')
     || `<span class="dim">${t('anNone')}</span>`;
   return `<div class="an-block">
-    <div class="an-block-head"><h3>${escHtml(tf('anSince', { d: fmtDate(r.ref) }))}</h3>
+    <div class="an-block-head"><h3>${icon('chart', 13)} ${escHtml(tf('anSince', { d: fmtDate(r.ref) }))}</h3>
       <span class="dim">${escHtml(tf('anSquadDelta', { n: r.n, g: (r.avgG >= 0 ? '+' : '−') + Math.abs(r.avgG).toFixed(1) }))}</span></div>
     <div class="sr-grid">
       <div class="sr-col"><h4>${t('anRisers')}</h4>${list(r.up)}</div>
@@ -5575,7 +5609,7 @@ function scatterHtml() {
   const opts = sel => Object.entries(SCATTER_AXES).map(([k, v]) =>
     `<option value="${k}"${k === sel ? ' selected' : ''}>${escHtml(v.label())}</option>`).join('');
   return `<div class="an-block scatter-block">
-    <div class="an-block-head"><h3>${escHtml(t('scatterTitle'))}</h3>
+    <div class="an-block-head"><h3>${icon('target', 13)} ${escHtml(t('scatterTitle'))}</h3>
       <span class="sc-axes">X <select id="sc-x">${opts(scatterAxis.x)}</select>
         Y <select id="sc-y">${opts(scatterAxis.y)}</select></span></div>
     <canvas id="sc-canvas" class="sc-canvas" height="320"></canvas>
@@ -5722,9 +5756,9 @@ function renderAnalysis() {
     </div>`;
   }).join('');
 
-  box.innerHTML = `<div class="an-head"><h2>${t('anTitle')}</h2></div>${summary}` +
+  box.innerHTML = `<div class="view-page"><div class="view-head"><h2>${icon('chart', 18)} ${t('anTitle')}</h2></div>${summary}` +
     contractsHtml(squad) + scanReportHtml() + scatterHtml() +
-    `<div class="an-grid">${cards}</div>`;
+    `<div class="an-grid">${cards}</div></div>`;
   box.querySelectorAll('.an-scout').forEach(b => b.onclick = () => {
     const grp = groups.find(x => x.g.id === b.dataset.grp);
     if (grp && grp.scout) scoutFor(grp.scout);
