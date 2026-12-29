@@ -43,7 +43,7 @@ On a 256,000-player / 67,000-staff save (390 MB dump) the export takes **about 7
 > **Credit where it is due.** FMMetaScout is a derivative of **[FMSuperScout](https://github.com/mavarobli/FMSuperScout)** by **[mavarobli](https://github.com/mavarobli)** — a genuinely excellent open-source scout. Growth tracking, the intake radar, the original meta-score idea, PA meta, player cards, comparison, squad analysis, shortlists, saved presets and the four-language UI all started there. If you play FM26, use a Mac, or want the original installer and update flow, use [the original project](https://github.com/mavarobli/FMSuperScout) and consider [buying its author a coffee](https://ko-fi.com/fmsuperscout). Full lineage is at the [bottom](#-credits--lineage).
 
 <p align="center">
-  <img src="docs/img/players.png" alt="FMMetaScout player table: 255,722 results with CA, PA, growth, Meta, PA Meta, value and wage" width="92%">
+  <img src="docs/img/players.png" alt="FMMetaScout player table: 132,602 results with CA, PA, growth, Meta, PA Meta, value and wage" width="92%">
 </p>
 <p align="center"><sub>The full loaded database in one table: real CA/PA, positional Meta and PA Meta, value, wage and contract.</sub></p>
 
@@ -69,6 +69,7 @@ These are the pieces that are new here, not inherited from the original:
 
 - **Positional meta.** Meta and PA Meta use separate FM27 weight tables per position group, with a match-impact multiplier (strikers count more than holding midfielders). Similar-player search uses the same weights.
 - **FM27 staff training stars.** Exact 0.5–5.0★ ratings for the nine FM27 training categories, sortable, filterable, with *Dual role* and *Workload %* simulation. See [`docs/fm27-staff-attributes.md`](docs/fm27-staff-attributes.md).
+- **Multi-value filter UI.** Multi-term search, multiple nationalities and multiple divisions as searchable OR chips, plus a mode-aware attribute filter that filters the 22 FM27 staff attributes (Coaching / Mental / Knowledge / Medical) separately from player attributes in the Staff tab.
 - **Notes & tags.** Private `buy` / `loan` / `watch` / `sell` / `doubt` / `no` tags and up to 4,000 characters of notes per player, stored in the browser and surviving new scans.
 - **Similar players.** From any profile, the closest matches by weighted attribute distance, pre-filtered on position group, age and PA.
 - **Best XI.** Pick a formation, get the optimal XI on a pitch plus a bench, scored with the same positional meta.
@@ -115,9 +116,9 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - Scan feedback: progress bar, "scan appears stalled" warning when FM is closed/crashes mid-scan, "request not picked up" hint, and a version banner if a dump comes from a different game build.
 
 <p align="center">
-  <img src="docs/img/wonderkids.png" alt="Wonderkids filter: 658 results with CA, PA, growth, Meta and PA Meta" width="92%">
+  <img src="docs/img/wonderkids.png" alt="Wonderkids filter: 736 results with CA, PA, growth, Meta and PA Meta" width="92%">
 </p>
-<p align="center"><sub>Wonderkids only: 658 of 255,722 players, sorted by CA.</sub></p>
+<p align="center"><sub>Wonderkids only: 736 of 132,602 players, sorted by CA.</sub></p>
 
 ### 🎛 Search, filters & presets
 - Free-text search on name **and** club, with multiple search terms as chips (ORed together) and the live typed text always filtering as you type.
@@ -129,6 +130,11 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 - **Availability**: minimum interest, transfer status (for sale / for loan / either), contract (free, < 6 months, < 1 year), *My club* (with first team / reserves / youth chips), shortlist-only, note/tag filter.
 - **Staff**: staff role filter, the **Staff list** dropdown, the staff **attribute filter**, and the **Training** section (category + minimum stars + dual-role/workload simulation).
 - **Saved presets** keep the whole setup under a name; **active-filter chips** show (and remove) everything that is filtering the list; one click clears all filters.
+
+<p align="center">
+  <img src="docs/img/filters.png" alt="Multi-select filter UI: search chips, nationality chips and division chips in the sidebar and active-filter bar" width="92%">
+</p>
+<p align="center"><sub>Multi-value filters: search terms, nationalities and divisions combine as OR chips, shown in both the sidebar and the active-filter bar.</sub></p>
 
 ### 📈 Development over time
 - **It remembers.** Every load stores a compact, delta-only snapshot in `history\<manager>.json` (per manager/career; only changed values are written; capped at 120 dates with old dates folded into a baseline; atomic writes).
@@ -172,6 +178,11 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
   <img src="docs/img/staff.png" alt="Staff table showing FM27 training star ratings by category" width="92%">
 </p>
 <p align="center"><sub>Staff training stars: FM27 category ratings, sortable and filterable.</sub></p>
+
+<p align="center">
+  <img src="docs/img/staff-attributes.png" alt="Staff attribute filter dialog with FM27 staff attributes such as Attacking, Motivating, Tactical, Judging Player Ability and Determination" width="92%">
+</p>
+<p align="center"><sub>Staff attribute filter: the Staff tab's Attribute filter works on the 22 FM27 staff attributes, with rules stored separately from player attribute rules.</sub></p>
 
 ### ⭐ Shortlist, exports & backups
 - Star players from the table or profile; the **Shortlist** tab shows only your picks.
