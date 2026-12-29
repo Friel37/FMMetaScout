@@ -642,6 +642,25 @@ body.sidebar-collapsed #filters { margin-left: calc(-1px - var(--sidebar-w)); }
 }
 .search-wrap:focus-within .search-kbd { opacity: 0; }
 
+/* general search als tokenveld: gecommitte termen als chips in het zoekvak */
+.search-wrap.search-token-box {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  min-height: 36px; padding: 4px 32px 4px 34px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; cursor: text;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.search-wrap.search-token-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint2); }
+.search-wrap.search-token-box .search-ico { top: 10px; transform: none; }
+.search-wrap.search-token-box .search-kbd { top: 8px; transform: none; }
+.search-wrap.search-token-box input[type=text] {
+  flex: 1 1 90px; min-width: 80px; width: auto; height: 26px; padding: 0 !important;
+  border: 0 !important; background: transparent; box-shadow: none !important; border-radius: 0;
+  font-size: 13px;
+}
+.search-wrap.search-token-box input[type=text]:hover,
+.search-wrap.search-token-box input[type=text]:focus { border: 0; box-shadow: none; }
+.search-chips { display: contents; }
+
 #btn-clear {
   display: flex; align-items: center; justify-content: center; gap: 7px;
   width: 100%; height: 34px;
@@ -679,11 +698,47 @@ body.sidebar-collapsed #filters { margin-left: calc(-1px - var(--sidebar-w)); }
 #fg-gender select { width: 100%; }
 #fg-div { margin: 10px 0 0; padding: 0; border-bottom: 0; }
 #fg-div label, [data-sec=competition] label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-#fg-div input { width: 100%; }
+#fg-div .nat-box { width: 100%; }
 #div-search { position: relative; }
 #div-suggest { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 40; max-height: 260px; overflow-y: auto; background: var(--bg2); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow-1); }
 .ds-item { padding: 7px 10px; font-size: 12.5px; color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-item:hover, .ds-item.sel { background: var(--bg3); color: var(--accent2); }
+
+/* multi-select nationaliteit: chips in een zoekvak met eigen suggesties */
+.frow.frow-stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.frow.frow-stack > span:first-child { font-size: 12.5px; }
+.nat-box {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  min-height: 32px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; cursor: text;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.nat-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--accent-tint2); }
+.nat-chips { display: contents; }
+.frow #f-nat, #fg-div .nat-box > input[type=text] {
+  flex: 1 1 64px; min-width: 56px; width: auto; height: 24px; padding: 0 2px;
+  border: 0; background: transparent; box-shadow: none; border-radius: 0;
+  text-align: left; font-family: inherit; font-size: 12px;
+}
+.frow #f-nat:hover, .frow #f-nat:focus,
+#fg-div .nat-box > input[type=text]:hover, #fg-div .nat-box > input[type=text]:focus { border: 0; box-shadow: none; }
+.nat-chip {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 100%;
+  padding: 2px 4px 2px 7px; border-radius: 999px; background: var(--accent-tint);
+  border: 1px solid var(--accent-track); color: var(--text); font-size: 11.5px; line-height: 1.25;
+}
+.nat-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nat-chip-x {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 15px; height: 15px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted);
+}
+.nat-chip-x:hover { color: var(--bad-fg); background: var(--bad-bg); }
+#nat-suggest {
+  position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 40;
+  max-height: 260px; overflow-y: auto; background: var(--bg2);
+  border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow-1);
+}
 
 .frow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
 .frow > span:first-child { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }

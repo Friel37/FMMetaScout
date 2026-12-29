@@ -20,6 +20,10 @@ const state = {
   myTeam: 'all',   // teamchip bij "Mijn club": all | first | res | youth
   clubFilter: '',  // klik-filter op een clubnaam in de tabel (chip wist hem weer)
   clubSet: [],     // shift-klik: meerdere clubs tegelijk (Clubs-tab of shift-klik in de tabel)
+  natSel: [],      // gekozen nationaliteiten: canonieke sleutels 'id:<natId>' of 'raw:<naam>'
+  natIndex: [],    // nationaliteiten die in de geladen dump voorkomen (suggesties nationaliteitfilter)
+  nameChips: [],   // gecommitte zoektermen (vrije tekst, originele casing), OR over naam/club
+  divSel: [],      // gekozen competities (exacte divisienamen), OR
   hideCapa: localStorage.getItem('fmss27_hidecapa') === '1',
   hideMeta: localStorage.getItem('fmss27_hidemeta') === '1',   // meta-score los van de overige verborgen stats
   role: localStorage.getItem('fmss27_role') || '',
@@ -29,7 +33,8 @@ const state = {
   shortlist: new Set(jread('fmss27_shortlist', [])),
   colCfg: jread('fmss27_cols', {}),  // per modus: {order:[], hidden:[]}
   colW: jread('fmss27_colw', {}),    // per modus: {kolomkey: breedte px}
-  advF: jread('fmss27_adv', []),     // attribuutfilter-regels [{k,min,max}]
+  advF: jread('fmss27_adv', []),     // attribuutfilter-regels spelers [{k,min,max}]
+  staffAdvF: jread('fmss27_adv_staff', []), // attribuutfilter-regels staf [{k,min,max}]
   notes: jread('fmss27_notes', {}),  // eigen scoutingnotities per FM-uid: {id:{t,tags,at,n,c}}
   recent: jread('fmss27_recent', []), // laatst bekeken profielen (max 8)
   scrollMem: {},                      // scrollpositie per tabel-tab (niet bewaard)
@@ -59,7 +64,7 @@ try {
 const CUR_RATE = { '£': 1, '€': 1.16, '$': 1.35 };
 // App-versie: bij een release gelijk trekken met package.json en BUILD-INFO.json.
 const APP_NAME = 'FMMetaScout';
-const APP_VERSION = '1.6.0-fm27.2';
+const APP_VERSION = '1.7.0-fm27.2';
 
 // ================= i18n =================
 const I18N = {
@@ -154,7 +159,7 @@ const I18N = {
     step2: 'Klik hier op <b>Nieuwe data</b> om FM27 uit te lezen.',
     step3: 'De data laadt vanzelf zodra de dump klaar is',
     playersWord: 'spelers', staffWord: 'staf', clickClubFilter: 'Klik = filter op jouw club', repWord: 'reputatie',
-    filterByClub: 'Klik = filter op deze club', filterByNat: 'Klik = filter op deze nationaliteit', filterByPos: 'Klik = filter op deze positie',
+    filterByClub: 'Klik = filter op deze club', filterByNat: 'Klik = deze nationaliteit toevoegen of verwijderen', filterByPos: 'Klik = filter op deze positie',
     c_note: 'Notitie', noteAny: 'Met notitie', notePh: 'Eigen notitie… (bron, twijfels, afspraken)',
     noteSaved: 'Bijgewerkt {d}', noteEmpty: 'Nog geen notitie', noteFull: 'Notities opslaan mislukt (opslag vol?)',
     noteNoNotes: 'Nog geen notities', noteImported: '{n} notities geïmporteerd', noteImportErr: 'Bestand niet gelezen',
@@ -234,7 +239,7 @@ const I18N = {
     clubsCount: 'Clubs:', avgMetaShort: 'Gem. meta', avgPaMetaShort: 'Gem. PA-meta',
     proSquad: 'Pro-selectie', avgAgeCol: 'Gem. leeftijd', avgMetaTop20: 'Gem. meta (top 20)',
     avgPaMetaCol: 'Gem. PA-meta', totalValue: 'Totale waarde', reloadTip: 'Herlaad de laatste dump',
-    fetchTip: 'Vraag FM om een nieuwe dump', filters: 'Filters', natPh: 'Nederland', noneLabel: 'Geen',
+    fetchTip: 'Vraag FM om een nieuwe dump', filters: 'Filters', natSearchPh: 'Zoek nationaliteit…', noneLabel: 'Geen',
   },
   en: {
     players: 'Players', staff: 'Staff', shortlist: 'Shortlist', searchph: 'Search name or club',
@@ -327,7 +332,7 @@ const I18N = {
     step2: 'Click <b>New data</b> here to read FM27.',
     step3: 'The data loads automatically once the dump is ready',
     playersWord: 'players', staffWord: 'staff', clickClubFilter: 'Click = filter on your club', repWord: 'reputation',
-    filterByClub: 'Click = filter on this club', filterByNat: 'Click = filter on this nationality', filterByPos: 'Click = filter on this position',
+    filterByClub: 'Click = filter on this club', filterByNat: 'Click = add or remove this nationality', filterByPos: 'Click = filter on this position',
     c_note: 'Note', noteAny: 'Has note', notePh: 'Your own note… (source, doubts, agreements)',
     noteSaved: 'Updated {d}', noteEmpty: 'No note yet', noteFull: 'Saving notes failed (storage full?)',
     noteNoNotes: 'No notes yet', noteImported: '{n} notes imported', noteImportErr: 'Could not read the file',
@@ -407,7 +412,7 @@ const I18N = {
     clubsCount: 'Clubs:', avgMetaShort: 'Avg meta', avgPaMetaShort: 'Avg PA meta',
     proSquad: 'Pro squad', avgAgeCol: 'Avg age', avgMetaTop20: 'Avg meta (top 20)',
     avgPaMetaCol: 'Avg PA meta', totalValue: 'Total value', reloadTip: 'Reload the last dump',
-    fetchTip: 'Ask FM for a new dump', filters: 'Filters', natPh: 'Netherlands', noneLabel: 'None',
+    fetchTip: 'Ask FM for a new dump', filters: 'Filters', natSearchPh: 'Search nationality…', noneLabel: 'None',
   },
   fr: {
     players: 'Joueurs', staff: 'Staff', shortlist: 'Shortlist', searchph: 'Nom ou club…',
@@ -500,7 +505,7 @@ const I18N = {
     step2: 'Cliquez ici sur <b>Nouvelles données</b> pour lire FM27.',
     step3: 'Les données se chargent dès que le dump est prêt',
     playersWord: 'joueurs', staffWord: 'staff', clickClubFilter: 'Clic = filtrer sur votre club', repWord: 'réputation',
-    filterByClub: 'Clic = filtrer sur ce club', filterByNat: 'Clic = filtrer sur cette nationalité', filterByPos: 'Clic = filtrer sur ce poste',
+    filterByClub: 'Clic = filtrer sur ce club', filterByNat: 'Clic = ajouter ou retirer cette nationalité', filterByPos: 'Clic = filtrer sur ce poste',
     c_note: 'Note', noteAny: 'Avec note', notePh: 'Votre note… (source, doutes, accords)',
     noteSaved: 'Mis à jour {d}', noteEmpty: 'Pas encore de note', noteFull: 'Enregistrement impossible (stockage plein ?)',
     noteNoNotes: 'Pas encore de notes', noteImported: '{n} notes importées', noteImportErr: 'Fichier illisible',
@@ -580,7 +585,7 @@ const I18N = {
     clubsCount: 'Clubs :', avgMetaShort: 'Méta moy.', avgPaMetaShort: 'Méta PA moy.',
     proSquad: 'Effectif pro', avgAgeCol: 'Âge moy.', avgMetaTop20: 'Méta moyen (top 20)',
     avgPaMetaCol: 'Méta PA moyen', totalValue: 'Valeur totale', reloadTip: 'Recharger le dernier dump',
-    fetchTip: 'Demander un nouveau dump à FM', filters: 'Filtres', natPh: 'Pays-Bas', noneLabel: 'Aucun',
+    fetchTip: 'Demander un nouveau dump à FM', filters: 'Filtres', natSearchPh: 'Rechercher une nationalité…', noneLabel: 'Aucun',
   },
   de: {
     players: 'Spieler', staff: 'Mitarbeiter', shortlist: 'Shortlist', searchph: 'Name oder Verein…',
@@ -673,7 +678,7 @@ const I18N = {
     step2: 'Klicke hier auf <b>Neue Daten</b>, um FM27 auszulesen.',
     step3: 'Die Daten laden automatisch, sobald der Dump fertig ist',
     playersWord: 'Spieler', staffWord: 'Mitarbeiter', clickClubFilter: 'Klick = nach deinem Verein filtern', repWord: 'Reputation',
-    filterByClub: 'Klick = nach diesem Verein filtern', filterByNat: 'Klick = nach dieser Nationalität filtern', filterByPos: 'Klick = nach dieser Position filtern',
+    filterByClub: 'Klick = nach diesem Verein filtern', filterByNat: 'Klick = diese Nationalität hinzufügen oder entfernen', filterByPos: 'Klick = nach dieser Position filtern',
     c_note: 'Notiz', noteAny: 'Mit Notiz', notePh: 'Eigene Notiz… (Quelle, Zweifel, Absprachen)',
     noteSaved: 'Aktualisiert {d}', noteEmpty: 'Noch keine Notiz', noteFull: 'Notizen speichern fehlgeschlagen (Speicher voll?)',
     noteNoNotes: 'Noch keine Notizen', noteImported: '{n} Notizen importiert', noteImportErr: 'Datei nicht lesbar',
@@ -753,7 +758,7 @@ const I18N = {
     clubsCount: 'Vereine:', avgMetaShort: 'Ø Meta', avgPaMetaShort: 'Ø PA-Meta',
     proSquad: 'Profi-Kader', avgAgeCol: 'Ø Alter', avgMetaTop20: 'Ø Meta (Top 20)',
     avgPaMetaCol: 'Ø PA-Meta', totalValue: 'Gesamtwert', reloadTip: 'Letzten Dump neu laden',
-    fetchTip: 'Neuen Dump von FM anfordern', filters: 'Filter', natPh: 'Niederlande', noneLabel: 'Keiner',
+    fetchTip: 'Neuen Dump von FM anfordern', filters: 'Filter', natSearchPh: 'Nationalität suchen…', noneLabel: 'Keiner',
   },
 };
 // Onbekende taalcode (oude versie in localStorage, gesynct profiel) mag de app niet
@@ -1291,6 +1296,60 @@ const NAT_LANG_IDX = { nl: 0, en: 1, fr: 2, de: 3 };
 const natRec = p => (typeof NATIONS !== 'undefined' && p && p.natId && NATIONS[p.natId]) || null;
 const natLabel = n => state.lang !== 'nl' ? (NATION_EN[n] || n) : n;
 const natsLabel = p => { const r = natRec(p); return r ? r[NAT_LANG_IDX[state.lang] ?? 1] : (p.nat || []).map(natLabel).join(', '); };
+// Nationaliteitfilter: gekozen landen als canonieke sleutels. 'id:<natId>' is een land uit
+// de NATIONS-tabel (taalonafhankelijk), 'raw:<naam>' een naam die daar niet in staat (oude
+// of aangepaste database). Namen worden over alle 4 taalkolommen opgezocht.
+const NAT_ID_PREFIX = 'id:', NAT_RAW_PREFIX = 'raw:';
+let nationNameIdx = null;
+function nationNameIndex() {
+  if (nationNameIdx) return nationNameIdx;
+  const m = new Map();
+  if (typeof NATIONS !== 'undefined') {
+    for (const [id, rec] of Object.entries(NATIONS)) {
+      for (const nm of rec.slice(0, 4)) {
+        const k = normStr(nm);
+        if (k && !m.has(k)) m.set(k, +id);
+      }
+    }
+  }
+  return (nationNameIdx = m);
+}
+const _natNameIdCache = new Map();
+function nationIdFromName(name) {
+  const s = (name || '').trim();
+  if (!s) return null;
+  if (_natNameIdCache.has(s)) return _natNameIdCache.get(s);
+  const id = nationNameIndex().get(normStr(s)) ?? null;
+  _natNameIdCache.set(s, id);
+  return id;
+}
+function natKeyId(key) {
+  if (typeof key !== 'string') return null;
+  if (key.startsWith(NAT_ID_PREFIX)) {
+    const rest = key.slice(NAT_ID_PREFIX.length), id = +rest;
+    return rest !== '' && Number.isFinite(id) ? id : null;
+  }
+  if (key.startsWith(NAT_RAW_PREFIX)) return nationIdFromName(key.slice(NAT_RAW_PREFIX.length));
+  return null;
+}
+function natKeyLabel(key) {
+  if (typeof key !== 'string') return '';
+  if (key.startsWith(NAT_ID_PREFIX)) {
+    const rec = typeof NATIONS !== 'undefined' ? NATIONS[+key.slice(NAT_ID_PREFIX.length)] : null;
+    if (rec) return rec[NAT_LANG_IDX[state.lang] ?? 1];
+  }
+  if (key.startsWith(NAT_RAW_PREFIX)) return natLabel(key.slice(NAT_RAW_PREFIX.length));
+  return key;
+}
+function natKeyForLabel(label) {
+  const s = (label || '').trim();
+  const low = s.toLowerCase();
+  const hit = (state.natIndex || []).find(e => natKeyLabel(e.key).trim().toLowerCase() === low);
+  if (hit) return hit.key;
+  const id = nationIdFromName(s);
+  if (id != null) return NAT_ID_PREFIX + id;
+  return NAT_RAW_PREFIX + s;
+}
 
 // Kolommen die onder de "verborgen stats"-toggle vallen: CA/PA zelf, plus meta-score en
 // vraagprijs (beide afgeleid van/verweven met verborgen data, Marks keuze).
@@ -1729,35 +1788,56 @@ function isAttainable(p) {
 // ---------- geavanceerd attribuutfilter ----------
 // Regels [{k, min, max}] over zichtbare attributen, verborgen kenmerken en persoonlijkheid,
 // EN-gecombineerd. Persoonlijkheid leeft op het speler-object zelf, de rest in p.attrs.
-// Regels op verborgen data doen niet mee zolang "verborgen stats" uit staat.
+// Regels op verborgen data doen niet mee zolang "verborgen stats" uit staat. Staf heeft
+// een eigen set (state.staffAdvF) over p.staffAttrs; de Staff-tab gebruikt die set en de
+// 22 stafattributen uit STAFF_ATTR_GROUPS, de andere tabs houden de spelersset.
 const ADV_HIDDEN_KEYS = ['Consistency', 'ImportantMatches', 'Versatility', 'InjuryProneness', 'Dirtiness'];
 const ADV_PERS_KEYS = ['ambition', 'professionalism', 'loyalty', 'pressure', 'temperament', 'sportsmanship', 'adaptability', 'controversy'];
+const isStaffAdvMode = () => state.mode === 'staff';
 const advIsHidden = k => ADV_HIDDEN_KEYS.includes(k) || ADV_PERS_KEYS.includes(k);
-const advLabel = k => ADV_PERS_KEYS.includes(k) ? t(k) : ADV_HIDDEN_KEYS.includes(k) ? t('a_' + k) : attrName(k);
-const advValue = (p, k) => ADV_PERS_KEYS.includes(k) ? (p[k] || null) : (p.attrs ? p.attrs[k] : null);
+const advLabel = k => isStaffAdvMode() ? staffAttrName(k)
+  : ADV_PERS_KEYS.includes(k) ? t(k) : ADV_HIDDEN_KEYS.includes(k) ? t('a_' + k) : attrName(k);
+const advValue = (p, k, staff = false) => staff
+  ? (p.staffAttrs ? p.staffAttrs[k] : null)
+  : ADV_PERS_KEYS.includes(k) ? (p[k] || null) : (p.attrs ? p.attrs[k] : null);
 const activeAdvRules = () => state.advF.filter(r => r.k && (r.min || r.max) && !(state.hideCapa && advIsHidden(r.k)));
+const activeStaffAdvRules = () => state.staffAdvF.filter(r => r.k && (r.min || r.max));
+const activeModeAdvRules = () => isStaffAdvMode() ? activeStaffAdvRules() : activeAdvRules();
 const advChipTxt = r => `${advLabel(r.k)} ${r.min && r.max ? r.min + '–' + r.max : r.min ? '≥ ' + r.min : '≤ ' + r.max}`;
-function saveAdv() { localStorage.setItem('fmss27_adv', JSON.stringify(state.advF)); updateAdvBtn(); }
+function saveAdv() {
+  localStorage.setItem('fmss27_adv', JSON.stringify(state.advF));
+  localStorage.setItem('fmss27_adv_staff', JSON.stringify(state.staffAdvF));
+  updateAdvBtn();
+}
 // Alleen een teller op de knop; de regels zelf staan al in de chips boven de tabel
 // en in de popup, een derde lijst in de zijbalk was dubbelop.
 function updateAdvBtn() {
-  const n = activeAdvRules().length;
+  const n = activeModeAdvRules().length;
   const b = $('btn-adv');
   b.textContent = t('advBtn') + (n ? ` (${n})` : '') + '…';
   b.classList.toggle('has-rules', n > 0);
 }
 function advDialog() {
   const m = $('adv-modal');
-  // Doorzoekbare attributencatalogus: veld-, keeper- (alleen GK-specifiek, gedeelde
-  // staan al onder Technisch), verborgen en persoonlijkheidsattributen.
-  const gkOnly = ATTR_GROUPS_GK[0][1].filter(k => !ATTR_GROUPS_OUTFIELD.some(([, ks]) => ks.includes(k)));
+  const staffMode = isStaffAdvMode();
+  const rules = staffMode ? state.staffAdvF : state.advF;
+  // Doorzoekbare attributencatalogus: bij staf de 22 FM27-stafattributen in de vier
+  // profielgroepen; bij spelers veld-, keeper- (alleen GK-specifiek, gedeelde staan al
+  // onder Technisch), verborgen en persoonlijkheidsattributen.
   const catalog = [];
-  for (const [g, keys] of [...ATTR_GROUPS_OUTFIELD, ['g_goalkeeping', gkOnly]])
-    for (const k of sortByLabel(keys)) catalog.push({ k, label: attrName(k), group: t(g) });
-  if (!state.hideCapa) {
-    const byT = (a, b) => a.localeCompare(b, state.lang);
-    for (const k of [...ADV_HIDDEN_KEYS].sort((a, b) => byT(t('a_' + a), t('a_' + b)))) catalog.push({ k, label: t('a_' + k), group: t('hiddenTitle') });
-    for (const k of [...ADV_PERS_KEYS].sort((a, b) => byT(t(a), t(b)))) catalog.push({ k, label: t(k), group: t('personaTitle') });
+  if (staffMode) {
+    for (const [g, keys] of STAFF_ATTR_GROUPS)
+      for (const k of [...keys].sort((a, b) => staffAttrName(a).localeCompare(staffAttrName(b), state.lang)))
+        catalog.push({ k, label: staffAttrName(k), group: t(g) });
+  } else {
+    const gkOnly = ATTR_GROUPS_GK[0][1].filter(k => !ATTR_GROUPS_OUTFIELD.some(([, ks]) => ks.includes(k)));
+    for (const [g, keys] of [...ATTR_GROUPS_OUTFIELD, ['g_goalkeeping', gkOnly]])
+      for (const k of sortByLabel(keys)) catalog.push({ k, label: attrName(k), group: t(g) });
+    if (!state.hideCapa) {
+      const byT = (a, b) => a.localeCompare(b, state.lang);
+      for (const k of [...ADV_HIDDEN_KEYS].sort((a, b) => byT(t('a_' + a), t('a_' + b)))) catalog.push({ k, label: t('a_' + k), group: t('hiddenTitle') });
+      for (const k of [...ADV_PERS_KEYS].sort((a, b) => byT(t(a), t(b)))) catalog.push({ k, label: t(k), group: t('personaTitle') });
+    }
   }
   // Escape sluit eerst een open attributen-dropdown, daarna pas de popup zelf.
   const esc = e => {
@@ -1767,7 +1847,7 @@ function advDialog() {
     if (dd) dd.classList.add('hidden'); else close();
   };
   const close = () => {
-    state.advF = state.advF.filter(r => r.k);   // lege (nog niet gekozen) rijen opruimen
+    for (let i = rules.length - 1; i >= 0; i--) if (!rules[i].k) rules.splice(i, 1);   // lege rijen opruimen
     saveAdv();
     m.classList.add('hidden');
     document.removeEventListener('keydown', esc, true);
@@ -1776,7 +1856,7 @@ function advDialog() {
     m.innerHTML = `<div class="pm-card adv-card">
       <div class="pm-title">${t('advTitle')}</div>
       <div class="adv-head"><span class="ah-attr">${t('advColAttr')}</span><span class="ah-mm">${t('advMin')}</span><span class="ah-mm">${t('advMax')}</span><span class="ah-sp"></span></div>
-      <div id="adv-rows">` + state.advF.map((r, i) => `
+      <div id="adv-rows">` + rules.map((r, i) => `
         <div class="adv-row" data-i="${i}">
           <div class="adv-kwrap">
             <input type="text" class="adv-kin" value="${r.k ? escHtml(advLabel(r.k)) : ''}" placeholder="${t('advSearch')}" autocomplete="off">
@@ -1793,12 +1873,12 @@ function advDialog() {
       </div>
     </div>`;
     m.querySelectorAll('.adv-row').forEach(row => {
-      const r = state.advF[+row.dataset.i];
+      const r = rules[+row.dataset.i];
       const kin = row.querySelector('.adv-kin'), dd = row.querySelector('.adv-dd');
       // Combobox: klikken opent de volledige (gegroepeerde) lijst, typen filtert hem.
       const buildDd = termRaw => {
         const term = (termRaw || '').trim().toLowerCase();
-        const used = new Set(state.advF.filter(x => x !== r && x.k).map(x => x.k));
+        const used = new Set(rules.filter(x => x !== r && x.k).map(x => x.k));
         const hits = catalog.filter(c => !used.has(c.k) && (!term || c.label.toLowerCase().includes(term)));
         if (term) hits.sort((a, b) => a.label.toLowerCase().indexOf(term) - b.label.toLowerCase().indexOf(term));
         let html = '', lastG = null;
@@ -1825,24 +1905,24 @@ function advDialog() {
       };
       row.querySelector('.adv-min').oninput = e => { r.min = +e.target.value || 0; saveAdv(); applyFilters(); };
       row.querySelector('.adv-max').oninput = e => { r.max = +e.target.value || 0; saveAdv(); applyFilters(); };
-      row.querySelector('.adv-x').onclick = () => { state.advF.splice(+row.dataset.i, 1); saveAdv(); applyFilters(); render(); };
+      row.querySelector('.adv-x').onclick = () => { rules.splice(+row.dataset.i, 1); saveAdv(); applyFilters(); render(); };
     });
     m.querySelector('.adv-add').onclick = () => {
-      state.advF.push({ k: '', min: 0, max: 0 });
+      rules.push({ k: '', min: 0, max: 0 });
       render();
       const kins = m.querySelectorAll('.adv-kin');
       const last = kins[kins.length - 1];
       last.focus(); last.onfocus();   // dropdown meteen open, ook als het focus-event niet vuurt
     };
-    m.querySelector('.pm-cancel').onclick = () => { state.advF = []; saveAdv(); applyFilters(); render(); };
+    m.querySelector('.pm-cancel').onclick = () => { rules.splice(0, rules.length); saveAdv(); applyFilters(); render(); };
     m.querySelector('.pm-ok').onclick = close;
   };
   document.addEventListener('keydown', esc, true);
   m.onclick = e => { if (e.target === m) close(); };
-  if (!state.advF.length) state.advF.push({ k: '', min: 0, max: 0 });
+  if (!rules.length) rules.push({ k: '', min: 0, max: 0 });
   render();
   m.classList.remove('hidden');   // eerst zichtbaar, anders pakt focus() niet
-  const firstEmpty = [...m.querySelectorAll('.adv-row')].find(row => !state.advF[+row.dataset.i].k);
+  const firstEmpty = [...m.querySelectorAll('.adv-row')].find(row => !rules[+row.dataset.i].k);
   if (firstEmpty) { const k = firstEmpty.querySelector('.adv-kin'); k.focus(); k.onfocus(); }
 }
 
@@ -2245,9 +2325,12 @@ function filterByClub(club, additive) {
   applyFilters();
 }
 function filterByNat(label) {
-  // De nationaliteit heeft al een eigen zoekveld (f-nat) met chip; die vullen we, zodat
-  // handmatig bijstellen en wissen hetzelfde blijven werken.
-  $('f-nat').value = $('f-nat').value.trim() === label ? '' : label;
+  // Klik toggelt lidmaatschap van de multi-select nationaliteitenset: een nieuwe waarde
+  // wordt toegevoegd (OR), een al gekozen waarde gaat er weer uit.
+  const key = natKeyForLabel(label);
+  const i = state.natSel.indexOf(key);
+  if (i >= 0) state.natSel.splice(i, 1); else state.natSel.push(key);
+  renderNatChips();
   resetTableScroll();
   applyFilters();
 }
@@ -2484,6 +2567,7 @@ async function loadDump(force = false) {
     buildGenderFilter();
     buildFootOptions();
     buildDivisions();   // divisiefilter vullen zodra er dump-data met divisies is
+    buildNations();     // nationaliteit-suggesties uit de geladen spelers + staf
     renderTable();      // nieuwe dump kan de kolomset raken (bv. groei-kolom)
     applyFilters();
     perfMark('first render');
@@ -2722,10 +2806,17 @@ function buildNoteOptions() {
 // bovenaan in de suggesties. Ook een genormaliseerde naam (diacrieten/leestekens weg) voor
 // typo-tolerant zoeken.
 function buildDivisions() {
-  const byDiv = new Map();
+  // Sterkte komt uit de clubreputaties van spelers; staff-alleen competities tellen mee als
+  // keuzeoptie (net als nationaliteiten uit spelers + staf) met sterkte 0 en vallen terug op aantal.
+  const repsByDiv = new Map(), countByDiv = new Map();
   for (const p of state.players) {
     if (!p.div) continue;
-    (byDiv.get(p.div) || byDiv.set(p.div, []).get(p.div)).push(p.clubRep || 0);
+    (repsByDiv.get(p.div) || repsByDiv.set(p.div, []).get(p.div)).push(p.clubRep || 0);
+    countByDiv.set(p.div, (countByDiv.get(p.div) || 0) + 1);
+  }
+  for (const p of state.staff) {
+    if (!p.div) continue;
+    countByDiv.set(p.div, (countByDiv.get(p.div) || 0) + 1);
   }
   // Sterkte-proxy = het 80e-percentiel van de clubreputaties (de top-clubs bepalen het
   // aanzien van een competitie beter dan de mediaan, die kleine landen met een paar sterke
@@ -2734,11 +2825,12 @@ function buildDivisions() {
   // Eigen competitie(s): de divisie(s) waarin mijn club speelt → die wil je altijd bovenaan.
   const myClub = (state.meta.myClub || '').toLowerCase();
   state.myDivs = new Set(state.players.filter(p => (p.club || '').toLowerCase() === myClub && p.div).map(p => p.div));
-  state.divIndex = [...byDiv.entries()]
-    .map(([name, reps]) => ({ name, norm: normStr(name), strength: p80(reps), count: reps.length, mine: state.myDivs.has(name) }))
+  state.divIndex = [...countByDiv.keys()]
+    .map(name => ({ name, norm: normStr(name), strength: p80(repsByDiv.get(name) || []), count: countByDiv.get(name), mine: state.myDivs.has(name) }))
     .sort((a, b) => b.strength - a.strength || b.count - a.count);
   const wrap = $('fg-div');
   wrap.style.display = state.divIndex.length ? '' : 'none';
+  renderDivChips();
 }
 // Normaliseer voor zoeken: kleine letters, diacrieten weg, alleen letters/cijfers/spaties.
 function normStr(s) {
@@ -2788,23 +2880,207 @@ function scoreDiv(entry, q) {
   let i = 0; for (const c of name) if (c === q[i]) i++;
   return i === q.length ? 1000 + str : -1;
 }
+// ---------- competitie: multi-select met chips en suggesties ----------
+// Alleen suggesties; de gefilterde lijst verandert pas als een chip wordt toegevoegd.
 let divSuggestSel = -1;
 function renderDivSuggest() {
   const box = $('div-suggest');
+  if (!box) return;
   const q = normStr($('f-div').value);
-  const idx = state.divIndex || [];
-  const ranked = idx.map(e => ({ e, s: scoreDiv(e, q) })).filter(x => x.s >= 0)
+  const chosen = new Set(state.divSel);
+  const ranked = (state.divIndex || [])
+    .filter(e => !chosen.has(e.name))
+    .map(e => ({ e, s: scoreDiv(e, q) })).filter(x => x.s >= 0)
     .sort((a, b) => b.s - a.s).slice(0, 8);
-  if (!ranked.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
   divSuggestSel = -1;
-  box.innerHTML = ranked.map((x, i) =>
-    `<div class="ds-item" data-v="${escHtml(x.e.name)}" data-i="${i}">${escHtml(x.e.name)}</div>`).join('');
+  if (!ranked.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.innerHTML = ranked.map(x =>
+    `<div class="ds-item" data-v="${escHtml(x.e.name)}">${escHtml(x.e.name)}</div>`).join('');
   box.classList.remove('hidden');
   box.querySelectorAll('.ds-item').forEach(el => el.onmousedown = e => {
     e.preventDefault();
-    $('f-div').value = el.dataset.v;
-    box.classList.add('hidden');
+    addDivName(el.dataset.v);
+  });
+}
+function addDivName(name) {
+  if (!name || state.divSel.includes(name)) return;
+  state.divSel.push(name);
+  renderDivChips();
+  const inp = $('f-div'), box = $('div-suggest');
+  if (inp) { inp.value = ''; inp.focus(); }
+  if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+  divSuggestSel = -1;
+  applyFilters();
+}
+function removeDivName(name) {
+  const i = state.divSel.indexOf(name);
+  if (i >= 0) state.divSel.splice(i, 1);
+  renderDivChips();
+}
+function renderDivChips() {
+  const box = $('div-chips');
+  if (!box) return;
+  box.innerHTML = state.divSel.map(name =>
+    `<span class="nat-chip"><span>${escHtml(name)}</span><button type="button" class="nat-chip-x" data-v="${escHtml(name)}" title="${escHtml(t('clear'))}" aria-label="${escHtml(t('clear'))}">${icon('x', 9)}</button></span>`).join('');
+  box.querySelectorAll('.nat-chip-x').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    removeDivName(b.dataset.v);
     applyFilters();
+    const inp = $('f-div'); if (inp) inp.focus();
+  });
+}
+// ---------- general search: tokenveld met OR-termen ----------
+// Gecommitte chips + de live getypte tekst zijn samen actieve OR-termen.
+function activeSearchTerms() {
+  const terms = [...state.nameChips];
+  const inp = $('f-name');
+  const live = inp ? inp.value.trim() : '';
+  if (live && !terms.some(x => x.toLowerCase() === live.toLowerCase())) terms.push(live);
+  return terms;
+}
+function renderNameChips() {
+  const box = $('name-chips');
+  if (!box) return;
+  box.innerHTML = state.nameChips.map((term, i) =>
+    `<span class="nat-chip"><span>${escHtml(term)}</span><button type="button" class="nat-chip-x" data-i="${i}" title="${escHtml(t('clear'))}" aria-label="${escHtml(t('clear'))}">${icon('x', 9)}</button></span>`).join('');
+  box.querySelectorAll('.nat-chip-x').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    state.nameChips.splice(+b.dataset.i, 1);
+    renderNameChips();
+    applyFilters();
+    const inp = $('f-name'); if (inp) inp.focus();
+  });
+}
+function commitNameTerm() {
+  const inp = $('f-name');
+  const term = inp.value.trim();
+  if (!term) return false;
+  if (!state.nameChips.some(x => x.toLowerCase() === term.toLowerCase())) state.nameChips.push(term);
+  inp.value = '';
+  renderNameChips();
+  return true;
+}
+// ---------- nationaliteit: multi-select met chips en suggesties ----------
+// Alleen landen die in de geladen dump voorkomen (spelers + staf), één keer per land,
+// canoniek op natId met naam-fallback voor oude dumps zonder natId.
+function buildNations() {
+  const langIdx = NAT_LANG_IDX[state.lang] ?? 1;
+  const entries = new Map();
+  const rawLowerKey = new Map();
+  const ensureId = id => {
+    const rec = typeof NATIONS !== 'undefined' ? NATIONS[id] : null;
+    if (!rec) return null;
+    const key = NAT_ID_PREFIX + id;
+    let e = entries.get(key);
+    if (!e) {
+      const names = [...new Set(rec.slice(0, 4).filter(Boolean).map(normStr).filter(Boolean))];
+      e = { key, id, raw: '', label: rec[langIdx] || rec[1] || rec[0] || String(id), norms: names };
+      entries.set(key, e);
+    }
+    return e;
+  };
+  const ensureRaw = rawName => {
+    const nm = (rawName || '').trim();
+    if (!nm) return null;
+    const low = nm.toLowerCase();
+    let key = rawLowerKey.get(low);
+    if (!key) {
+      key = NAT_RAW_PREFIX + nm;
+      rawLowerKey.set(low, key);
+      const names = [...new Set([nm, natLabel(nm)].map(normStr).filter(Boolean))];
+      entries.set(key, { key, id: null, raw: nm, label: natLabel(nm), norms: names });
+    }
+    return entries.get(key);
+  };
+  const seenNames = new Set();   // elke unieke ruwe naam maar één keer verwerken
+  for (const list of [state.players, state.staff]) {
+    for (const p of list || []) {
+      if (p.natId != null) ensureId(p.natId);
+      if (!p.nat) continue;
+      for (const n of p.nat) {
+        if (!n || seenNames.has(n)) continue;
+        seenNames.add(n);
+        const id = nationIdFromName(n);
+        const e = id != null ? ensureId(id) : null;
+        if (e) {
+          // de spellingsvariant uit de dump (spelertaal) ook doorzoekbaar maken
+          const k = normStr(n);
+          if (k && !e.norms.includes(k)) e.norms.push(k);
+        } else {
+          ensureRaw(n);
+        }
+      }
+    }
+  }
+  state.natIndex = [...entries.values()].sort((a, b) => a.label.localeCompare(b.label, state.lang));
+  renderNatChips();
+}
+// Zelfde matchklassen als de divisiezoeker (substring > woordbegin/typo > subsequence),
+// maar zonder sterkte-bonus: gelijke matches staan alfabetisch op de huidige taallabel.
+function scoreNat(entry, q) {
+  if (!q) return 1;
+  let best = -1;
+  for (const name of entry.norms) {
+    const idx = name.indexOf(q);
+    if (idx >= 0) { best = Math.max(best, 3000 - Math.min(450, idx * 15)); continue; }
+    let hit = false;
+    for (const w of name.split(' ')) {
+      if (w.startsWith(q)) { hit = true; break; }
+      const tol = q.length >= 6 ? 2 : q.length >= 4 ? 1 : 0;
+      if (tol && editDist(q, w.slice(0, q.length + tol), tol) <= tol) { hit = true; break; }
+    }
+    if (hit) { best = Math.max(best, 2000); continue; }
+    let i = 0; for (const c of name) if (c === q[i]) i++;
+    if (i === q.length) best = Math.max(best, 1000);
+  }
+  return best;
+}
+let natSuggestSel = -1;
+function renderNatSuggest() {
+  const box = $('nat-suggest');
+  if (!box) return;
+  const q = normStr($('f-nat').value);
+  const chosen = new Set(state.natSel);
+  const ranked = (state.natIndex || [])
+    .filter(e => !chosen.has(e.key))
+    .map(e => ({ e, s: scoreNat(e, q) })).filter(x => x.s >= 0)
+    .sort((a, b) => b.s - a.s || a.e.label.localeCompare(b.e.label, state.lang))
+    .slice(0, 8);
+  natSuggestSel = -1;
+  if (!ranked.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.innerHTML = ranked.map(x =>
+    `<div class="ds-item" data-k="${escHtml(x.e.key)}">${escHtml(x.e.label)}</div>`).join('');
+  box.classList.remove('hidden');
+  box.querySelectorAll('.ds-item').forEach(el => el.onmousedown = e => {
+    e.preventDefault();
+    addNatKey(el.dataset.k);
+  });
+}
+function addNatKey(key) {
+  if (!key || state.natSel.includes(key)) return;
+  state.natSel.push(key);
+  renderNatChips();
+  const inp = $('f-nat'), box = $('nat-suggest');
+  if (inp) { inp.value = ''; inp.focus(); }
+  if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+  natSuggestSel = -1;
+  applyFilters();
+}
+function removeNatKey(key) {
+  const i = state.natSel.indexOf(key);
+  if (i >= 0) state.natSel.splice(i, 1);
+  renderNatChips();
+}
+function renderNatChips() {
+  const box = $('nat-chips');
+  if (!box) return;
+  box.innerHTML = state.natSel.map(key =>
+    `<span class="nat-chip"><span>${escHtml(natKeyLabel(key))}</span><button type="button" class="nat-chip-x" data-k="${escHtml(key)}" title="${escHtml(t('clear'))}" aria-label="${escHtml(t('clear'))}">${icon('x', 9)}</button></span>`).join('');
+  box.querySelectorAll('.nat-chip-x').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    removeNatKey(b.dataset.k);
+    applyFilters();
+    const inp = $('f-nat'); if (inp) inp.focus();
   });
 }
 // Rol-keuze: gegroepeerd op linie zodat de lijst overzichtelijk blijft.
@@ -2854,7 +3130,7 @@ function monthsUntil(expires) {
 function applyFilters() {
   const _pf = PERF ? performance.now() : 0;
   let rows = state.mode === 'staff' ? state.staff : state.players;
-  const name = $('f-name').value.trim().toLowerCase();
+  const nameTerms = activeSearchTerms().map(x => x.toLowerCase());
   const ageMin = +$('f-age-min').value || 0, ageMax = +$('f-age-max').value || 99;
   const caMin = +$('f-ca-min').value || 0, caMax = +$('f-ca-max').value || 999;
   const paMin = +$('f-pa-min').value || 0, paMax = +$('f-pa-max').value || 999;
@@ -2873,7 +3149,10 @@ function applyFilters() {
   // Max. loon-invoer volgt de gekozen weergaveperiode; intern vergelijken we per week.
   const wageIn = parseMoney($('f-wage').value);
   const wage = wageIn == null ? null : wageIn / wageFactor();
-  const nat = $('f-nat').value.trim().toLowerCase();
+  const natSel = state.natSel.map(key => ({
+    id: natKeyId(key),
+    label: natKeyLabel(key).trim().toLowerCase(),
+  })).filter(x => x.label);
   // Ontwikkeling: alleen actief met historie én zichtbare CA (groei is CA-afgeleid).
   const devOn = histReady() && !state.hideCapa && state.mode !== 'staff';
   const gMinRaw = $('f-growth-min').value, gMaxRaw = $('f-growth-max').value;
@@ -2889,12 +3168,12 @@ function applyFilters() {
   const tstatus = $('f-tstatus').value, contractF = $('f-contract').value;
   const onlySl = $('f-shortlist').checked || state.mode === 'shortlist';
   const noteF = $('f-note').value;   // '' = alle, 'any' = met notitie, anders één tag
-  const advRules = state.mode === 'staff' ? [] : activeAdvRules();   // staf heeft geen veld-attributen
+  const advRules = isStaffAdvMode() ? activeStaffAdvRules() : activeAdvRules();   // staf: eigen set over staffAttrs
   const staffRole = $('f-staffrole').value;
   const trCat = $('f-tr-cat').value, trMin = +$('f-tr-min').value || 0;
   const wantTr = state.mode === 'staff' && !!trCat && trMin > 0;   // trainingssterren-filter (staf)
   const gsel = $('f-gender').value;   // '' = beide, 'm' = mannen, 'v' = vrouwen
-  const divVal = $('f-div').value.trim().toLowerCase();   // zoekbalk: substring, hoofdletterongevoelig
+  const divSel = state.divSel.map(x => x.trim().toLowerCase());   // exacte divisienaam, hoofdletterongevoelig
   const myClub = (state.meta.myClub || '').toLowerCase();
   if (state.mode === 'shortlist') rows = [...state.players, ...state.staff];
 
@@ -2910,7 +3189,11 @@ function applyFilters() {
     // Zoek-haystack per speler cachen: 2 toLowerCase-allocaties per rij per toetsaanslag
     // wordt één .includes op een vaste string. Een NUL-teken (\u0000) als scheiding kan nooit in de
     // zoekterm zitten, dus de matchsemantiek (naam óf club bevat de term) is identiek.
-    if (name && !(p._q ??= ((p.name || '') + '\u0000' + (p.club || '')).toLowerCase()).includes(name)) return false;
+    // Meerdere zoektermen: OR — een rij matcht zodra één term in naam óf club voorkomt.
+    if (nameTerms.length) {
+      const q = (p._q ??= ((p.name || '') + '\u0000' + (p.club || '')).toLowerCase());
+      if (!nameTerms.some(t => q.includes(t))) return false;
+    }
     // Klik-filter op een clubnaam uit de tabel: exacte naam (het zoekveld blijft
     // substring-matchen over naam én club).
     if (state.clubFilter && (p.club || '') !== state.clubFilter) return false;
@@ -2927,8 +3210,13 @@ function applyFilters() {
     if (price != null && (estValue(p).v ?? Infinity) > price) return false;
     if (fee != null && (feeEstimate(p).v ?? Infinity) > fee) return false;
     if (wage != null && (p.wage ?? Infinity) > wage) return false;
-    if (nat && !((p.nat || []).some(n => n.toLowerCase().includes(nat) || natLabel(n).toLowerCase().includes(nat))
-      || natsLabel(p).toLowerCase().includes(nat))) return false;
+    // Multi-select nationaliteit: OR over de gekozen landen; per land dezelfde substring-
+    // test als het oude tekstveld (dus Ireland matcht ook Northern Ireland), plus canonieke
+    // identiteit (natId/naam) zodat oude dumps en andere UI-talen exact blijven matchen.
+    if (natSel.length && !natSel.some(s =>
+      (p.nat || []).some(n => n.toLowerCase().includes(s.label) || natLabel(n).toLowerCase().includes(s.label))
+      || natsLabel(p).toLowerCase().includes(s.label)
+      || (s.id != null && (p.natId === s.id || (p.nat || []).some(n => nationIdFromName(n) === s.id))))) return false;
     if (onlyWk && !isWonderkid(p)) return false;
     if (onlyNew && !isNewSince(p)) return false;
     // Onbekende groei (nieuw, of te dunne basislijn) valt buiten een ingestelde grens,
@@ -2965,7 +3253,7 @@ function applyFilters() {
     if (tstatus === 'loan' && !p.loanListed) return false;
     if (tstatus === 'any' && !p.listed && !p.loanListed) return false;
     for (const r of advRules) {
-      const av = advValue(p, r.k);
+      const av = advValue(p, r.k, state.mode === 'staff');
       if (av == null || av <= 0) return false;   // onbekend attribuut telt als geen match
       if (r.min && av < r.min) return false;
       if (r.max && av > r.max) return false;
@@ -2978,7 +3266,8 @@ function applyFilters() {
     }
     if (gsel === 'm' && p.gender === 1) return false;
     if (gsel === 'v' && p.gender !== 1) return false;
-    if (divVal && !(p.div || '').toLowerCase().includes(divVal)) return false;
+    // Divisie: exacte naam (hoofdletterongevoelig), OR over de gekozen competities.
+    if (divSel.length && !(p.div && divSel.includes(p.div.toLowerCase()))) return false;
     return true;
   });
   sortRows();
@@ -3004,13 +3293,13 @@ function updateSecDots() {
     role: !!$('f-role').value,
     quality: ['f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max'].some(id => val(id))
       || (state.mode !== 'staff' && ['f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max'].some(id => val(id)))
-      || activeAdvRules().length > 0 || (!state.hideCapa && $('f-wonderkid').checked),
+      || activeModeAdvRules().length > 0 || (!state.hideCapa && $('f-wonderkid').checked),
     development: histReady() && !state.hideCapa
       && (['f-growth-min', 'f-growth-max'].some(id => val(id)) || $('f-new').checked),
     physical: ['f-height-min', 'f-height-max'].some(id => val(id)) || !!$('f-foot').value,
     financial: ['f-price', 'f-fee', 'f-wage'].some(id => val(id)),
     training: state.mode === 'staff' && !!$('f-tr-cat').value && +$('f-tr-min').value > 0,
-    origin: !!(val('f-nat') || $('f-eu').checked || val('f-div')),
+    origin: !!(state.natSel.length || $('f-eu').checked || state.divSel.length),
     availability: +$('f-interest').value > 0 || !!$('f-tstatus').value || !!$('f-contract').value || $('f-myclub').checked || $('f-shortlist').checked || !!$('f-note').value,
   };
   document.querySelectorAll('.fsection[data-sec]').forEach(sec => {
@@ -3032,7 +3321,12 @@ function buildChips() {
   };
   const v = id => $(id).value.trim();
 
-  if (v('f-name')) add(`${t('chipSearch')}: "${v('f-name')}"`, clearInput('f-name'));
+  state.nameChips.forEach((term, i) => add(`${t('chipSearch')}: "${term}"`, () => {
+    state.nameChips.splice(i, 1); renderNameChips();
+  }));
+  const liveName = v('f-name');
+  if (liveName && !state.nameChips.some(x => x.toLowerCase() === liveName.toLowerCase()))
+    add(`${t('chipSearch')}: "${liveName}"`, clearInput('f-name'));
   if (state.clubFilter) add(`${t('c_club')}: ${state.clubFilter}`, () => { state.clubFilter = ''; });
   if (state.clubSet.length) add(`${t('clubsLabel')}: ${state.clubSet.join(', ')}`, () => { state.clubSet = []; });
   if (activePos.size) add(`${t('position')}: ${[...activePos].join(', ')}`,
@@ -3044,7 +3338,7 @@ function buildChips() {
       () => { $('f-tr-cat').value = ''; $('f-tr-min').value = '0'; });
   }
   if ($('f-gender').value) add(t($('f-gender').value === 'm' ? 'dbMen' : 'dbWomen'), () => { $('f-gender').value = ''; });
-  if ($('f-div').value.trim()) add(`${t('divLabel')}: ${$('f-div').value.trim()}`, () => { $('f-div').value = ''; });
+  for (const name of state.divSel) add(`${t('divLabel')}: ${name}`, () => removeDivName(name));
   range('f-age-min', 'f-age-max', t('age'));
   range('f-ca-min', 'f-ca-max', 'CA');
   range('f-pa-min', 'f-pa-max', 'PA');
@@ -3064,13 +3358,17 @@ function buildChips() {
   if (v('f-price')) add(`${t('maxvalue')} ${v('f-price')}`, clearInput('f-price'));
   if (v('f-fee')) add(`${t('maxfee')} ${v('f-fee')}`, clearInput('f-fee'));
   if (v('f-wage')) add(`${t('maxwage')} ${v('f-wage')}`, clearInput('f-wage'));
-  if (v('f-nat')) add(`${t('nat')}: ${v('f-nat')}`, clearInput('f-nat'));
+  for (const key of state.natSel) add(`${t('nat')}: ${natKeyLabel(key)}`, () => removeNatKey(key));
   if ($('f-eu').checked) add(t('euonly'), uncheck('f-eu'));
   if (+$('f-interest').value > 0) add(`${t('interestmin')} ${$('f-interest').selectedOptions[0].textContent}`, () => { $('f-interest').value = '0'; });
   if ($('f-tstatus').value) add(`${t('tstatus')}: ${$('f-tstatus').selectedOptions[0].textContent}`, () => { $('f-tstatus').value = ''; });
   if ($('f-contract').value) add(`${t('contractF')}: ${$('f-contract').selectedOptions[0].textContent}`, () => { $('f-contract').value = ''; });
-  if (state.mode !== 'staff')
-    for (const r of activeAdvRules()) add(advChipTxt(r), () => { state.advF = state.advF.filter(x => x !== r); saveAdv(); });
+  for (const r of activeModeAdvRules()) add(advChipTxt(r), () => {
+    const arr = isStaffAdvMode() ? state.staffAdvF : state.advF;
+    const i = arr.indexOf(r);
+    if (i >= 0) arr.splice(i, 1);
+    saveAdv();
+  });
   if ($('f-myclub').checked) add(t('myclub'), uncheck('f-myclub'));
   if ($('f-shortlist').checked && state.mode !== 'shortlist') add(t('onlyshortlist'), uncheck('f-shortlist'));
   if ($('f-note').value) add(`${t('c_note')}: ${$('f-note').selectedOptions[0].textContent}`, () => { $('f-note').value = ''; });
@@ -3092,7 +3390,7 @@ function renderChips(chips) {
 // ---------- opgeslagen filterpresets ----------
 // Een preset is een momentopname van alle filtervelden (tekst, vinkjes, selects, posities
 // op het veld en de gekozen tactische rol). Bewaard in localStorage; zelfde naam = overschrijven.
-const PRESET_TEXT_IDS = ['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage', 'f-nat', 'f-div'];
+const PRESET_TEXT_IDS = ['f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage'];
 const PRESET_CHECK_IDS = ['f-eu', 'f-myclub', 'f-shortlist', 'f-wonderkid', 'f-new'];
 // De peilperiode hoort bewust bij de preset: "doorbraken dit seizoen" betekent niets als
 // het venster erbij wegvalt. Zie applyPreset voor het opnieuw ophalen van de groeidata.
@@ -3106,19 +3404,30 @@ function snapshotFilters() {
   for (const id of PRESET_SELECT_IDS) { const v = $(id).value; if (v && v !== '0') s.select[id] = v; }
   const adv = state.advF.filter(r => r.k && (r.min || r.max));
   if (adv.length) s.adv = adv.map(r => ({ ...r }));
+  const staffAdv = state.staffAdvF.filter(r => r.k && (r.min || r.max));
+  if (staffAdv.length) s.staffAdv = staffAdv.map(r => ({ ...r }));
   if (state.clubFilter) s.club = state.clubFilter;   // klikfilter op clubnaam hoort erbij
   if (state.clubSet.length) s.clubs = [...state.clubSet];
+  if (state.natSel.length) s.nats = [...state.natSel];   // multi-select nationaliteit
+  const searchTerms = [...state.nameChips];              // inclusief live getypte tekst
+  const liveTerm = $('f-name').value.trim();
+  if (liveTerm && !searchTerms.some(x => x.toLowerCase() === liveTerm.toLowerCase())) searchTerms.push(liveTerm);
+  if (searchTerms.length) s.search = searchTerms;
+  if (state.divSel.length) s.divs = [...state.divSel];
   return s;
 }
 // f-hist-period heeft altijd een waarde (standaard 'y1') en telt dus niet als "actief
 // filter" — anders was de lege-preset-waarschuwing onbereikbaar en sleepte elke preset
 // stilletjes een groeiperiode mee die de gebruiker nooit aanraakte.
-const presetIsEmpty = s => !s.pos.length && !s.club && !(s.clubs || []).length && !Object.keys(s.text).length && !Object.keys(s.check).length
-  && !Object.keys(s.select).some(k => k !== 'f-hist-period') && !(s.adv || []).length;
+const presetIsEmpty = s => !s.pos.length && !s.club && !(s.clubs || []).length && !(s.nats || []).length && !(s.search || []).length && !(s.divs || []).length && !Object.keys(s.text).length && !Object.keys(s.check).length
+  && !Object.keys(s.select).some(k => k !== 'f-hist-period') && !(s.adv || []).length && !(s.staffAdv || []).length;
 function applyPreset(s) {
   $('btn-clear').onclick();                       // schone lei
   $('f-role').value = '';                         // rol hoort bij de preset, niet bij de vorige zoektocht
-  for (const [id, v] of Object.entries(s.text || {})) if ($(id)) $(id).value = v;
+  for (const [id, v] of Object.entries(s.text || {})) {
+    if (!$(id) || id === 'f-nat' || id === 'f-name' || id === 'f-div') continue;
+    $(id).value = v;
+  }
   for (const id of Object.keys(s.check || {})) if ($(id)) $(id).checked = true;
   for (const [id, v] of Object.entries(s.select || {})) if ($(id)) $(id).value = v;
   // Oude presets (vóór de contractstatus-select) sloegen dit op als losse checkboxes.
@@ -3129,9 +3438,38 @@ function applyPreset(s) {
   // Idem vóór de transferstatus-select (v1.2): transferlijst-checkbox → "te koop".
   if (oc['f-listed']) $('f-tstatus').value = 'sale';
   state.advF = (s.adv || []).map(r => ({ ...r }));
+  state.staffAdvF = (s.staffAdv || []).map(r => ({ ...r }));
   saveAdv();
   state.clubFilter = s.club || '';   // btn-clear heeft hem net geleegd
   state.clubSet = Array.isArray(s.clubs) ? [...s.clubs] : [];
+  state.natSel = Array.isArray(s.nats)
+    ? [...new Set(s.nats.filter(k => typeof k === 'string' && (k.startsWith(NAT_ID_PREFIX) || k.startsWith(NAT_RAW_PREFIX))))]
+    : [];
+  // Oude presets (vóór het multi-select nationaliteitfilter) bewaarden één tekst in f-nat:
+  // beste poging om die naar een land om te zetten; niet oplosbaar → laten vallen.
+  const legacyNat = (s.text || {})['f-nat'];
+  if (!state.natSel.length && legacyNat) {
+    const id = nationIdFromName(legacyNat);
+    if (id != null) state.natSel = [NAT_ID_PREFIX + id];
+  }
+  renderNatChips();
+  // General search: nieuwe lijst met termen; oude presets bewaarden één tekst in f-name.
+  const dedupeTerms = list => [...new Map(list
+    .filter(x => typeof x === 'string' && x.trim())
+    .map(x => [x.trim().toLowerCase(), x.trim()])).values()];
+  state.nameChips = Array.isArray(s.search) ? dedupeTerms(s.search) : [];
+  const legacyName = (s.text || {})['f-name'];
+  if (!state.nameChips.length && legacyName && legacyName.trim()) state.nameChips = [legacyName.trim()];
+  renderNameChips();
+  // Competitie: nieuwe selectie; oude preset-tekst resolvet naar een exacte divisienaam.
+  state.divSel = Array.isArray(s.divs) ? dedupeTerms(s.divs) : [];
+  const legacyDiv = (s.text || {})['f-div'];
+  if (!state.divSel.length && legacyDiv) {
+    const low = legacyDiv.trim().toLowerCase();
+    const hit = (state.divIndex || []).find(e => e.name.toLowerCase() === low);
+    if (hit) state.divSel = [hit.name];
+  }
+  renderDivChips();
   const codes = new Set(s.pos || []);
   activePos.clear();
   document.querySelectorAll('.pos-node').forEach(n => {
@@ -5795,7 +6133,7 @@ $('detail-backdrop').onclick = closeDetail;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
 
 // ---------- UI-bediening ----------
-['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage', 'f-nat'].forEach(id => {
+['f-name', 'f-age-min', 'f-age-max', 'f-ca-min', 'f-ca-max', 'f-pa-min', 'f-pa-max', 'f-meta-min', 'f-meta-max', 'f-metapa-min', 'f-metapa-max', 'f-worldrep-min', 'f-worldrep-max', 'f-clubrep-min', 'f-clubrep-max', 'f-growth-min', 'f-growth-max', 'f-height-min', 'f-height-max', 'f-price', 'f-fee', 'f-wage'].forEach(id => {
   let tm; $(id).addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(applyFilters, 150); });
 });
 ['f-eu', 'f-myclub', 'f-tstatus', 'f-contract', 'f-shortlist', 'f-wonderkid', 'f-foot', 'f-new'].forEach(id => $(id).addEventListener('change', applyFilters));
@@ -5849,27 +6187,109 @@ $('f-tr-time').addEventListener('change', () => {
   saveTrainingOpts();
 });
 $('f-gender').addEventListener('change', applyFilters);
-// Divisie-zoekbalk: filter terwijl je typt + eigen suggestie-dropdown (app-stijl, i.p.v.
-// de native datalist die als lichte "wolk" uit de donkere UI viel).
-$('f-div').addEventListener('input', () => { renderDivSuggest(); applyFilters(); });
-$('f-div').addEventListener('focus', renderDivSuggest);
-$('f-div').addEventListener('blur', () => setTimeout(() => $('div-suggest').classList.add('hidden'), 120));
-$('f-div').addEventListener('keydown', e => {
+// General search: Enter commit de term als chip; Escape wist de getypte tekst; Backspace
+// in een leeg vak verwijdert de laatste chip. Typen zelf filtert live (zie de debounce-lijst).
+const nameInput = $('f-name');
+nameInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (commitNameTerm()) { e.preventDefault(); applyFilters(); }
+  } else if (e.key === 'Escape') {
+    if (nameInput.value) { nameInput.value = ''; applyFilters(); }
+  } else if (e.key === 'Backspace' && nameInput.value === '' && state.nameChips.length) {
+    e.preventDefault();
+    state.nameChips.pop();
+    renderNameChips();
+    applyFilters();
+  }
+});
+$('name-box').addEventListener('mousedown', e => {
+  if (e.target === nameInput || e.target.closest('.nat-chip-x')) return;
+  e.preventDefault();
+  nameInput.focus();
+});
+// Divisie-combobox: suggesties-only; alleen gekozen chips filteren. Blur/Escape gooien
+// niet-gekozen tekst weg.
+const divInput = $('f-div');
+divInput.addEventListener('input', renderDivSuggest);
+divInput.addEventListener('focus', renderDivSuggest);
+divInput.addEventListener('blur', () => setTimeout(() => {
   const box = $('div-suggest');
-  if (box.classList.contains('hidden')) return;
-  const items = [...box.querySelectorAll('.ds-item')];
-  if (!items.length) return;
+  if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+  divInput.value = '';
+  divSuggestSel = -1;
+}, 120));
+divInput.addEventListener('keydown', e => {
+  const box = $('div-suggest');
+  const open = box && !box.classList.contains('hidden');
+  const items = open ? [...box.querySelectorAll('.ds-item')] : [];
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!items.length) { renderDivSuggest(); return; }
     e.preventDefault();
     divSuggestSel = (divSuggestSel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
     items.forEach((el, i) => el.classList.toggle('sel', i === divSuggestSel));
   } else if (e.key === 'Enter') {
+    if (!items.length) { renderDivSuggest(); return; }
     e.preventDefault();
     const pick = items[divSuggestSel] || items[0];
-    $('f-div').value = pick.dataset.v; box.classList.add('hidden'); applyFilters();
+    addDivName(pick.dataset.v);
   } else if (e.key === 'Escape') {
-    box.classList.add('hidden');
+    if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+    divInput.value = '';
+    divSuggestSel = -1;
+  } else if (e.key === 'Backspace' && divInput.value === '' && state.divSel.length) {
+    e.preventDefault();
+    state.divSel.pop();
+    renderDivChips();
+    applyFilters();
+    renderDivSuggest();
   }
+});
+$('div-box').addEventListener('mousedown', e => {
+  if (e.target === divInput || e.target.closest('.nat-chip-x') || e.target.closest('.ds-item')) return;
+  e.preventDefault();
+  divInput.focus();
+});
+// Nationaliteit-combobox: tekst zoekt alleen in de suggesties; alleen gekozen chips
+// filteren. Blur/Escape gooien niet-gekozen tekst weg.
+const natInput = $('f-nat');
+natInput.addEventListener('input', renderNatSuggest);
+natInput.addEventListener('focus', renderNatSuggest);
+natInput.addEventListener('blur', () => setTimeout(() => {
+  const box = $('nat-suggest');
+  if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+  natInput.value = '';
+  natSuggestSel = -1;
+}, 120));
+natInput.addEventListener('keydown', e => {
+  const box = $('nat-suggest');
+  const open = box && !box.classList.contains('hidden');
+  const items = open ? [...box.querySelectorAll('.ds-item')] : [];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!items.length) { renderNatSuggest(); return; }
+    e.preventDefault();
+    natSuggestSel = (natSuggestSel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items.forEach((el, i) => el.classList.toggle('sel', i === natSuggestSel));
+  } else if (e.key === 'Enter') {
+    if (!items.length) { renderNatSuggest(); return; }
+    e.preventDefault();
+    const pick = items[natSuggestSel] || items[0];
+    addNatKey(pick.dataset.k);
+  } else if (e.key === 'Escape') {
+    if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
+    natInput.value = '';
+    natSuggestSel = -1;
+  } else if (e.key === 'Backspace' && natInput.value === '' && state.natSel.length) {
+    e.preventDefault();
+    state.natSel.pop();
+    renderNatChips();
+    applyFilters();
+    renderNatSuggest();
+  }
+});
+$('nat-box').addEventListener('mousedown', e => {
+  if (e.target === natInput || e.target.closest('.nat-chip-x') || e.target.closest('.ds-item')) return;
+  e.preventDefault();
+  natInput.focus();
 });
 $('f-interest').addEventListener('change', applyFilters);
 $('f-role').addEventListener('change', () => {
@@ -5889,9 +6309,18 @@ $('btn-clear').onclick = () => {
   $('f-note').value = '';
   $('f-tr-cat').value = ''; $('f-tr-min').value = '0';
   restoreTrainingOpts();   // dubbele rol/werkdruk zijn simulatie-instellingen, geen filter
-  state.advF = []; saveAdv();
+  state.advF = []; state.staffAdvF = []; saveAdv();
   state.clubFilter = '';   // klikfilter op clubnaam hoort ook bij "wissen"
   state.clubSet = [];
+  state.natSel = []; renderNatChips();
+  const nsBox = $('nat-suggest');
+  if (nsBox) { nsBox.classList.add('hidden'); nsBox.innerHTML = ''; }
+  natSuggestSel = -1;
+  state.nameChips = []; renderNameChips();
+  state.divSel = []; renderDivChips();
+  const dsBox = $('div-suggest');
+  if (dsBox) { dsBox.classList.add('hidden'); dsBox.innerHTML = ''; }
+  divSuggestSel = -1;
   activePos.clear();
   document.querySelectorAll('.pos-node').forEach(n => n.classList.remove('on'));
   state.myTeam = 'all'; renderMyTeamChips();   // subteamchip (Eerste/Jeugd) hoort ook bij "wissen"
@@ -6174,6 +6603,7 @@ function applyLang() {
   buildNoteOptions();
   buildRoleSelect();
   buildDivisions();
+  buildNations();   // taallabels/zoeknamen van het nationaliteitfilter opnieuw opbouwen
   renderDevSection();
   renderIntakeBar();
   renderPresets();
@@ -6225,6 +6655,7 @@ function setMode(mode) {
   if (hiddenStatCol(state.sortKey)) { state.sortKey = mode === 'staff' ? 'wage' : 'ca'; state.sortDir = -1; }
   $('sl-bar').classList.toggle('hidden', mode !== 'shortlist');
   renderMyTeamChips();
+  updateAdvBtn();   // teller volgt de attribuutset van de actieve modus (spelers vs staf)
   document.body.classList.toggle('mode-analysis', isCustomView);
   state.selected = null;
   $('detail').classList.add('hidden');

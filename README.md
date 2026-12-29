@@ -27,7 +27,7 @@
 <p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-0078D6">
   <img alt="Football Manager 27" src="https://img.shields.io/badge/Football%20Manager-27%20%C2%B7%2027.2.1%2B2536568-1f6feb">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.6.0--fm27.2-16a34a">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.7.0--fm27.2-16a34a">
   <img alt="Export speed" src="https://img.shields.io/badge/322k%20people%20%E2%86%92%20~7%20s-reader%20export-f59e0b">
   <img alt="Network" src="https://img.shields.io/badge/network-local%20only%20%C2%B7%20optional%20GitHub%20update%20check-6b7280">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
@@ -120,14 +120,14 @@ How: one `ReadProcessMemory` per field was replaced by a per-thread 4 KB page-wi
 <p align="center"><sub>Wonderkids only: 658 of 255,722 players, sorted by CA.</sub></p>
 
 ### 🎛 Search, filters & presets
-- Free-text search on name **and** club.
+- Free-text search on name **and** club, with multiple search terms as chips (ORed together) and the live typed text always filtering as you type.
 - **Positions** on a clickable pitch (plus *All* / *None*), with position cells in the table acting as filters.
-- **Quality & age**: age range, CA, PA, Meta, PA Meta, world and club reputation (players), wonderkids-only, plus an **attribute filter** (min/max on any attribute — hidden ones and personality included — for players and staff).
+- **Quality & age**: age range, CA, PA, Meta, PA Meta, world and club reputation (players), wonderkids-only, plus a mode-aware **attribute filter**: min/max rules over the player attributes (hidden and personality included) for players/shortlist, and over the 22 FM27 staff attributes (Coaching, Mental, Knowledge, Medical) in the Staff tab.
 - **Development**: growth range since a reference period (since last dump, 6 months, a year, this season, since tracking began) and *only new players*.
 - **Physical**: height, foot. **Financial**: max value, max asking price, max wage.
-- **Origin & competition**: nationality, EU/EEA-only, type-to-search division picker.
+- **Origin & competition**: multiple nationalities (OR) and multiple divisions (OR) as searchable chips, plus EU/EEA-only; nationality cells in the table toggle membership.
 - **Availability**: minimum interest, transfer status (for sale / for loan / either), contract (free, < 6 months, < 1 year), *My club* (with first team / reserves / youth chips), shortlist-only, note/tag filter.
-- **Staff**: staff role filter, the **Staff list** dropdown and the **Training** section (category + minimum stars + dual-role/workload simulation).
+- **Staff**: staff role filter, the **Staff list** dropdown, the staff **attribute filter**, and the **Training** section (category + minimum stars + dual-role/workload simulation).
 - **Saved presets** keep the whole setup under a name; **active-filter chips** show (and remove) everything that is filtering the list; one click clears all filters.
 
 ### 📈 Development over time
@@ -214,9 +214,9 @@ Anything else is rejected with a clear message instead of producing quiet garbag
 
 ## 🚀 Quick start
 
-**Install (recommended)** — download [`FMMetaScout-Setup-1.6.0-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.6.0-fm27.2/FMMetaScout-Setup-1.6.0-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
+**Install (recommended)** — download [`FMMetaScout-Setup-1.7.0-fm27.2.exe`](https://github.com/Friel37/FMMetaScout/releases/download/v1.7.0-fm27.2/FMMetaScout-Setup-1.7.0-fm27.2.exe) from [Releases](https://github.com/Friel37/FMMetaScout/releases/latest). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\FMMetaScout`, adds a Start-menu shortcut and an uninstaller, and leaves your data alone. Nothing extra is downloaded: Node and the .NET runtime are bundled.
 
-**Portable** — or download [`FMMetaScout-1.6.0-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.6.0-fm27.2/FMMetaScout-1.6.0-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
+**Portable** — or download [`FMMetaScout-1.7.0-fm27.2-windows-x64.zip`](https://github.com/Friel37/FMMetaScout/releases/download/v1.7.0-fm27.2/FMMetaScout-1.7.0-fm27.2-windows-x64.zip), extract it anywhere and double-click `FMMetaScout.exe`.
 
 1. **Start FM27** (the supported build above) and **load your save**.
 2. **Start the app** — double-click `FMMetaScout.exe` (or the Start-menu shortcut). It starts the local server hidden and opens a chromeless Edge app window; closing that window stops the server.
@@ -330,7 +330,7 @@ Double-clicking the launcher again re-opens the window if port `8765` is already
 | `docs\` | [Architecture](docs/architecture.md) · [Reader performance](docs/reader-performance.md) · [Build coupling / re-pin](docs/fm27-build-coupling.md) · [Validation ledger](docs/fm27-validation.md) · [Staff attributes & training ratings](docs/fm27-staff-attributes.md) · screenshots in `docs\img\` |
 | `notices\` | Licenses for bundled Node.js and .NET |
 | `LICENSE` | MIT license (see the copyright notices inside) |
-| `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.6.0-fm27.2`) |
+| `BUILD-INFO.json`, `package.json` | Build/version metadata (`1.7.0-fm27.2`) |
 
 ## 🛠 Build & run from source
 

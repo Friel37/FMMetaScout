@@ -144,9 +144,10 @@
     </div>
 
     <div class="filters-search">
-      <div class="search-wrap">
+      <div class="search-wrap search-token-box" id="name-box">
         <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input type="text" id="f-name" data-i18n-ph="searchph" placeholder="Zoek naam of club">
+        <div id="name-chips" class="search-chips"></div>
+        <input type="text" id="f-name" autocomplete="off" data-i18n-ph="searchph" placeholder="Zoek naam of club">
         <kbd class="search-kbd">/</kbd>
       </div>
     </div>
@@ -272,13 +273,22 @@
 
       <div class="fsection" data-sec="origin">
         <div class="fsec-head" data-i18n="originComp">Herkomst &amp; competitie</div>
-        <div class="frow"><span data-i18n="nat">Nationaliteit</span><input type="text" id="f-nat" data-i18n-ph="natPh" placeholder="Netherlands"></div>
+        <div class="frow frow-stack"><span data-i18n="nat">Nationaliteit</span>
+          <div class="nat-box" id="nat-box">
+            <div id="nat-chips" class="nat-chips"></div>
+            <input type="text" id="f-nat" autocomplete="off" data-i18n-ph="natSearchPh" placeholder="Zoek nationaliteit…">
+            <div id="nat-suggest" class="nat-suggest hidden"></div>
+          </div>
+        </div>
         <label class="chk"><input type="checkbox" id="f-eu"> <span data-i18n="euonly">Alleen EU/EEA</span></label>
         <div class="fgroup" id="fg-div" style="display:none">
           <label data-i18n="divLabel">Divisie</label>
           <div id="div-search">
-            <input type="text" id="f-div" autocomplete="off" data-i18n-ph="divSearch" placeholder="Typ een competitie…">
-            <div id="div-suggest" class="hidden"></div>
+            <div class="nat-box" id="div-box">
+              <div id="div-chips" class="nat-chips"></div>
+              <input type="text" id="f-div" autocomplete="off" data-i18n-ph="divSearch" placeholder="Typ een competitie…">
+              <div id="div-suggest" class="nat-suggest hidden"></div>
+            </div>
           </div>
         </div>
       </div>

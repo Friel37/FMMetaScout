@@ -1,4 +1,4 @@
-# FMMetaScout 1.6.0-fm27.2 — architecture and data flow
+# FMMetaScout 1.7.0-fm27.2 — architecture and data flow
 
 Scope: the shipped portable Windows x64 ZIP (FM27 branch). Derived from a full read of
 `app/*.js`, `app/index.html`, `docs/*`, and from the live runtime directory
@@ -257,12 +257,41 @@ The club, nationality and position cells of the player/staff list render as `spa
 (`clubCell` / `natCell` / `posCell`); each carries `data-club`, `data-nat` or `data-pos`. The row
 handler in `renderVisible` routes such a click to `filterByClub` / `filterByNat` / `filterByPos`
 instead of opening the profile. Club filtering uses an exact `state.clubFilter` match — the search
-box stays a substring match over name *and* club — while nationality reuses the existing `f-nat`
-field and position reuses the pitch selection (`activePos`, mirrored back onto the pitch nodes —
-the pitch section's *All positions* / *No positions* buttons fill and empty that same set).
+box stays a substring match over name *and* club. Position filtering reuses the pitch selection
+(`activePos`, mirrored back onto the pitch nodes — the pitch section's *All positions* / *No
+positions* buttons fill and empty that same set).
 A composite value (`"DM, MC"`) yields one span per code, so a click filters on exactly the clicked
 one. Clicking the same value again clears the filter; each click also resets the table scroll,
 because the row that was clicked can fall outside the much shorter result list.
+
+Nationality is a multi-select (`state.natSel`, OR across the chosen countries): `f-nat` is a
+combobox with removable chips; typed but unpicked text only searches the suggestion list (which
+offers nations present in the loaded players + staff, sorted alphabetically in the UI language,
+accent-insensitive with small typo tolerance) and never filters by itself. Selections are stored
+as canonical `id:<natId>` keys from `nations.js`, with a `raw:<name>` fallback for names not in
+the table, so they survive UI-language switches. Matching per selected country keeps the old
+case-insensitive substring test over the player's `p.nat` strings, `natLabel`, and `natsLabel`
+(Ireland also matches Northern Ireland), plus canonical `natId`/name identity so old dumps and
+other UI languages still match. Clicking a nationality cell toggles that country in and out of
+the set; the chip bar shows one `Nationality: <name>` chip per selected country. Presets persist
+the set as `nats`; old presets with a single `f-nat` text value are migrated when the string
+resolves to a known nation and dropped otherwise.
+
+The general search (`f-name`) is also a token field (`state.nameChips`): committed terms and the
+live typed text are ORed, each as a case-insensitive substring over the player's name or club;
+Enter commits the input as a chip, Backspace in an empty input removes the last chip, Escape
+clears the uncommitted text, and blur keeps it active. There is no suggestion dropdown. The chip
+bar shows one `Search: "<term>"` chip per committed term plus the live text (deduped
+case-insensitively); presets store the combined list as `search` and migrate an old `f-name`
+string as one term.
+
+The competition filter (`f-div`) is a suggestions-only multi-select combobox
+(`state.divSel`, OR across exact division names compared case-insensitively). Its index unions
+divisions from players and staff (staff-only entries get strength 0), keeps the existing
+own-division/strength ranking, excludes already-selected divisions, and searches with the same
+accent/typo-tolerant scorer as before. Typed text never filters by itself; chips read
+`Division: <name>`. Presets store the selection as `divs`; an old `f-div` text value is selected
+only when it resolves to an existing division name exactly, otherwise dropped.
 
 ### Staff training ratings
 
@@ -289,6 +318,17 @@ translated attribute name within each group (as in the profile) and show the ful
 header tooltip. Each list keeps its own column order, hidden set and column widths, because
 `modeKey()` returns `staff` for *Training ratings* (backwards compatible with existing saved
 column configs) and `staff_<list>` for the other three; `colCfg()`/`colW` are keyed on it.
+
+The **Attribute filter** (`#btn-adv`, `advDialog`) is mode-aware. Players and Shortlist use
+`state.advF` (`fmss27_adv`) over the player catalog (`ATTR_GROUPS_OUTFIELD` / `ATTR_GROUPS_GK`,
+plus hidden/personality attributes gated by the hidden-stats toggle) matched against `p.attrs` /
+personality fields. The Staff tab uses its own rule set `state.staffAdvF` (`fmss27_adv_staff`)
+over the 22 staff attributes in `STAFF_ATTR_GROUPS` (Coaching / Mental / Knowledge / Medical,
+labels via `staffAttrName`), matched against `p.staffAttrs`; missing or 0 values never match.
+Rules are `{k, min, max}`, ANDed. The button counter, chip bar and Quality-section active dot
+follow the active tab's set; switching tabs refreshes them. `Clear filters` clears both sets,
+while the dialog's own Clear button clears only the active tab's set. Presets store/restore both
+`adv` (players) and `staffAdv` (staff); older presets load with empty staff rules.
 
 ### Notes and tags
 
@@ -363,7 +403,7 @@ applied to FM27 data. Treat fees, interest and role scores as indicative.
 | `reader.log`, `diagnostics.txt` | Telemetry for support. |
 | `scan-config.json` | `{db}`; read by the reader on every scan. |
 | `history\<manager-slug>.json` | Delta-only history: `{manager, dates[], attrKeys[], players{uid:{date:[ca,pa,value,flatAttrs?]}}}`. 113.7 MB with dates from 2028-05-31 to 2030-03-02. |
-| browser localStorage | `fmss27_loadmark`, `fmss27_hist_at`, `fmss27_histperiod`, `fmss27_loads`, `fmss27_intake_seen`, `fmss27_cur`, `fmss27_lang`, `fmss27_wageper`, `fmss27_hidemeta`, `fmss27_hidecapa`, `fmss27_profmode`, `fmss27_fmf_name`, `fmss27_notes` (personal notes/tags per uid), `fmss27_recent` (last viewed profiles), `fmss27_tr_dual`, `fmss27_tr_time` (staff training simulation options), `fmss27_stafflist` (staff table list: `train` \| `coach` \| `knowledge` \| `medical`), column/preset/shortlist state, `fmss27_updchk`, `fmss27_upd_dismiss`. |
+| browser localStorage | `fmss27_loadmark`, `fmss27_hist_at`, `fmss27_histperiod`, `fmss27_loads`, `fmss27_intake_seen`, `fmss27_cur`, `fmss27_lang`, `fmss27_wageper`, `fmss27_hidemeta`, `fmss27_hidecapa`, `fmss27_profmode`, `fmss27_fmf_name`, `fmss27_notes` (personal notes/tags per uid), `fmss27_recent` (last viewed profiles), `fmss27_tr_dual`, `fmss27_tr_time` (staff training simulation options), `fmss27_stafflist` (staff table list: `train` \| `coach` \| `knowledge` \| `medical`), `fmss27_adv` / `fmss27_adv_staff` (player / staff attribute-filter rules), column/preset/shortlist state, `fmss27_updchk`, `fmss27_upd_dismiss`. |
 | FM shortlists folder | `<name>.fmf` built from a byte template (`fmf.js`); the game is never modified in memory. |
 
 History rules (server side): a row is written only when CA/PA changed, the value moved by more
