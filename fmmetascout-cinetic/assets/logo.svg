@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FMMetaScout">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6ff7a"/>
+      <stop offset=".55" stop-color="#a6e84f"/>
+      <stop offset="1" stop-color="#2fbf8f"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="2" y="2" width="60" height="60" rx="16"/></clipPath>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#g)"/>
+  <!-- pitch markings, subtle -->
+  <g clip-path="url(#tile)" stroke="#0c1704" stroke-opacity="0.16" stroke-width="1.5" fill="none">
+    <line x1="2" y1="32" x2="62" y2="32"/>
+    <circle cx="32" cy="32" r="10"/>
+    <rect x="20" y="2" width="24" height="12"/>
+    <rect x="20" y="50" width="24" height="12"/>
+  </g>
+  <!-- scout lens + data dot -->
+  <circle cx="27" cy="27" r="12.5" fill="none" stroke="#0c1704" stroke-width="4.6"/>
+  <circle cx="27" cy="27" r="4.6" fill="#0c1704"/>
+  <rect x="36.5" y="35.5" width="16" height="6.4" rx="3.2" transform="rotate(45 36.5 35.5)" fill="#0c1704"/>
+</svg>
