@@ -6,7 +6,7 @@ and no voice-over.
 
 | File | What it is |
 |---|---|
-| `fmmetascout-promo.mp4` | the finished film (H.264 + AAC, ~18 MB) |
+| `fmmetascout-promo.mp4` | the finished film (H.264 + AAC, ~6 MB) |
 | `scene.tsx` | the whole film — every frame is drawn from its time alone |
 | `brief.md` | the brief the film was made to |
 | `logo.svg` | copy of `app/logo.svg`, used on the end card |
