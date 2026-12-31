@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <a href="fmmetascout-raea/fmmetascout-promo.mp4">▶ Watch the 40-second promo video</a> (1920×1080 · MP4 · 6 MB · <a href="fmmetascout-raea/">source</a>)
+  <a href="https://friel37.github.io/FMMetaScout/video/fmmetascout-promo.mp4">▶ Watch the 40-second promo video</a> (1920×1080 · MP4 · 6 MB · <a href="fmmetascout-raea/">source</a>)
 </p>
 
 ---
