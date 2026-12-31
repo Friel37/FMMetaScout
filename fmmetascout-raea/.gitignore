@@ -1,0 +1,4 @@
+# raea workspace state and preview sheets
+raea.db
+.sheets/
+.pieces/

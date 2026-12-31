@@ -33,6 +33,10 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
+<p align="center">
+  <a href="fmmetascout-raea/fmmetascout-promo.mp4">▶ Watch the 40-second promo video</a> (1920×1080 · MP4 · 18 MB · <a href="fmmetascout-raea/">source</a>)
+</p>
+
 ---
 
 Press **New data** with FM27 running and the whole loaded database — every player, staff member and club — is exported read-only from the game's memory into a local JSON dump, and the viewer loads it automatically. Nothing is written to your game folder, no plugin or BepInEx is involved, no F9 hotkey is needed, and scouting data stays on your PC: the local server only listens on `127.0.0.1:8765`. The only outbound call is an optional GitHub release check.
